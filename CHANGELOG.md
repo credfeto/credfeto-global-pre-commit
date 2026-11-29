@@ -8,18 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Security
 - Pin GitHub Actions uses: references to commit SHA instead of tag (#193)
 ### Added
-- buildtest skips the affected benchmark test step for an AI agent's commit (CLAUDECODE=1), leaving the benchmarks to CI, so an agent's commit hook no longer runs full BenchmarkDotNet suites (#311)
-- Pre-commit fails when a project containing BenchmarkDotNet benchmarks (found by source, so a transitive reference counts) is not named *.Benchmark.Tests or uses another namespace, so its benchmarks no longer run as ordinary tests on every commit (#294)
+- buildtest skips benchmark tests for AI agent commits (CLAUDECODE=1), leaving them to CI (#311)
+- Pre-commit fails if a benchmark project isn't named *.Benchmark.Tests or uses another namespace #294
 - Add acceptance tests for check-merge-conflict hook covering pass and fail cases (#67)
-- Add acceptance tests for check-shebang-scripts-are-executable hook covering pass and fail cases (#75)
+- Add acceptance tests for check-shebang-scripts-are-executable hook covering pass and fail (#75)
 - Add acceptance tests for check-json hook covering pass and fail cases (#74)
 - Add acceptance tests for check-yaml hook covering pass and fail cases (#77)
 - Add acceptance tests for markdownlint hook covering pass and fail cases (#80)
-- Fail pre-commit when hooks repo is out of date and AI agent does not have write access to update it (#26)
-- csharpier: apply formatting fix to staged .cs files and re-stage after formatting, replacing the previous read-only check (#19)
+- Fail pre-commit when hooks repo is out of date and AI agent cannot update it (no write access) (#26)
+- csharpier: format staged .cs files and re-stage them, replacing the read-only check (#19)
 - csharpier format check as pre-commit step (#17)
 - Changelog lint step: lint staged CHANGELOG.md files using dotnet changelog tool
-- Block direct commits to main/master branch in pre-commit hook; tailor message for AI agent sessions (#9)
+- Block direct commits to main/master in pre-commit hook; tailor message for AI agent sessions (#9)
 - Abort pre-commit hook when nothing is staged to prevent empty commits
 - Normalise private registry URLs in staged package-lock.json files (#4)
 - Installation scripts for Arch Linux and Debian/Ubuntu
@@ -27,25 +27,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Comprehensive install.sh with tool check-status table
 - add .markdownlintignore to exclude CHANGELOG.md from markdown linting
 - Acceptance test script to verify pre-commit hook orchestration with isolated temporary repositories
-- Auto-detect Arch-based or Debian-based Linux in install and run the appropriate install-deps script automatically
-- GitHub Actions workflow to install dependencies, run acceptance tests, and always clean up the global pre-commit hooks on the runner
+- Auto-detect Arch-based or Debian-based Linux in install and run the matching install-deps script
+- GitHub Actions workflow to install deps, run acceptance tests, and always clean up the global hooks
 - Added acceptance tests for PSScriptAnalyzer (pwsh) linter hook covering pass and fail cases
-- Add acceptance tests for xmllint hook to verify well-formed XML passes and malformed XML is rejected (#89)
+- Add acceptance tests for xmllint hook: well-formed XML passes, malformed XML is rejected (#89)
 - Add acceptance tests for eslint linter
 - Add acceptance tests for actionlint hook
-- Environment sanity checks: reject commits if dotnet is found at $HOME/.dotnet/dotnet (corrupt install) or if dotnet on PATH does not resolve to /usr/share/dotnet/dotnet
+- Reject commits if dotnet is at $HOME/.dotnet/dotnet or dotnet on PATH isn't /usr/share/dotnet/dotnet
 - Added acceptance tests for stylelint hook (pass and fail cases)
 - Added pass/fail acceptance tests for composite-action-lint hook
 - Acceptance tests for pylint hook (pass and fail cases)
 - Added acceptance tests for ansible-lint hook (pass and fail cases)
 - Add acceptance tests for flake8 linter hook covering pass and fail cases (#82)
-- Compare installed SHA (from .env) against the published URL when curl is available; die if stale (result cached for one hour) (#113)
+- Compare installed SHA (.env) against the published URL via curl; die if stale (cached 1 hour) (#113)
 - Added acceptance tests for hadolint Dockerfile linter hook covering pass and fail cases
 - Add acceptance tests for shellcheck hook covering pass and fail cases (#79)
 - Use bats for acceptance tests
 - Add bats pre-commit hook to run bats tests when .bats files are staged
 - Add acceptance tests for yamllint hook covering pass and fail cases (#78)
-- install: --system option to install hooks as system-wide git configuration (all users on the machine) using sudo git config --system
+- install: --system option to install hooks in system-wide git config (all users) via sudo git config
 - Add acceptance tests for check-xml hook covering pass and fail cases (#76)
 - Add acceptance tests for trufflehog hook covering pass and fail cases (#73)
 - Add acceptance tests for check-executables-have-shebangs hook covering pass and fail cases (#72)
@@ -61,34 +61,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Acceptance tests for Docker AI-agent freshness check skip (#149)
 - Prohibit AI agents from modifying .shellcheckrc without explicit human approval (#154)
 - Acceptance tests for .shellcheckrc protection in the pre-commit hook
-- Extend linter and style config file protection to all repositories, not just the hooks repo itself (#154)
-- check-setup script that validates the pre-commit config and reports check/tool status, exiting non-zero when the config is invalid or any required tool is missing
-- Install the cscleanup C# formatter (Credfeto.DotNet.Repo.Formatter) as a dotnet global tool in the dependency install scripts
-- Skip benchmark test projects in buildtest unless staged changes could affect them (direct or transitive project references, or a shared build input); integration tests are always skipped, as it is safe in pre-commit (#164)
-- check-changelog: reject any CHANGELOG.md entries in *-template repositories (e.g. cs-template), verified against a blank reference generated with dotnet changelog
-- Enforce git identity and GPG signing (user.email, commit.gpgsign, signing key) on every commit via the pre-commit hook
-- Protect pre-release.rule-settings.json and release.rule-settings.json from being added, changed, or deleted, preventing accidental removal of dotnet code-analysis rule overrides
-- Add an explicit --all-files baseline mode to the pre-commit hook, running the full check suite (changelog, .NET, SQL, CloudFormation, and all linters) against the whole tracked tree instead of only staged files (#175)
-- Scan dependency lockfiles for known CVEs with trivy (trivy fs --scanners vuln) as part of pre-commit, triggered when package-lock.json, packages.lock.json, go.sum, requirements*.txt, Gemfile.lock, poetry.lock, or Pipfile.lock changes
-- buildtest now skips `dotnet test` when the solution's only project is a DACPAC (`MSBuild.Sdk.SqlProj`), since there is nothing testable
-- Pre-commit hook now protects .gitattributes and the root .gitignore in every repository, and blocks .github/workflows/*.yml and .github/actions/**/*.yml files from being edited or deleted outside the repo named in their '# Maintain in repo:' comment (read from the already-committed HEAD content, not the staged content, so the comment cannot be rewritten to self-authorise in the same commit) (#186)
-- ai/global/*.md changes are now whitelisted for cs-template specifically, restoring its ability to author the canonical ai/global instructions it distributes; funfair-server-template and funfair-treasury-reporting, which only ever receive ai/global via the sync, remain blocked (#186)
-- Added check-compose-volumes pre-commit hook to catch invalid docker-compose/compose volume mount modes (e.g. `:r` typo'd for `:ro`)
-- Added check-msbuild-path-separator pre-commit hook to catch backslash used as a path separator in .props/.targets/.csproj/.slnx files, which silently fails to resolve on Linux self-hosted runners (#214)
-- run-formatter now runs dotnet format on staged .cs files before cscleanup, preferring a .slnx solution file over .sln for solution discovery (also applied to buildcheck and buildtest)
-- Added test/mode-arg-convention.bats, a regression test enforcing that scripts under src/scripts/ route git file-list selection through the shared all-files helper instead of re-deriving it directly (#234)
-- check-funfair-props pre-commit check that removes src/FunFair.props (git rm if tracked, or delete if untracked) and fails the commit when origin remote's owner is not funfair-tech (#240)
-- sqlfluff hook: runs sqlfluff fix only on staged SQL files in commit mode, re-stages only those, and fails if a staged SQL file has unstaged changes (--all-files mode unchanged) (#258)
-- Pre-commit lists the slowest tests (.NET and bats) and the slowest projects, targets, analyzers and source generators of the .NET build, warning on any over thresholds a repository or user can tune with SLOW_TEST_THRESHOLD_SECONDS, SLOW_TEST_TOP, SLOW_BUILD_SHARE_PERCENT and SLOW_BUILD_THRESHOLD_SECONDS, so slow tests and slow build parts are visible before commits get painful; the warnings never fail a commit (#306)
-- buildtest prints one timings line per run with the time each step took (restore, format, cleanup, build, test, pack), giving per-step commit timings a stable source (#306)
-- Pre-commit records how long each step took and attaches the timings to each commit as a Pre-commit-Timings trailer added by a new commit-msg hook, so slow steps can be seen in the commit history (#300)
-- Dotnet tools used by the pre-commit hook, buildcheck, buildtest, the changelog check and the dotnet-format library are now run through one shared helper that finds a tool in the working directory's local tool manifest and falls back to a global install on PATH or in $HOME/.dotnet/tools, so these checks work whichever way the tool was installed (#272)
+- Extend linter and style config file protection to all repositories, not just the hooks repo (#154)
+- check-setup script validates the pre-commit config and tool status; exits non-zero on any problem
+- Install the cscleanup C# formatter (Credfeto.DotNet.Repo.Formatter) as a dotnet global tool
+- buildtest skips benchmark projects unless staged changes affect them; skips integration tests (#164)
+- check-changelog: reject CHANGELOG.md entries in *-template repos, checked against a blank reference
+- Enforce git identity and GPG signing (user.email, commit.gpgsign, signing key) in pre-commit hook
+- Protect pre-release.rule-settings.json and release.rule-settings.json from add, change or delete
+- Add --all-files baseline mode to the pre-commit hook, running all checks on the whole tree (#175)
+- Scan dependency lockfiles for known CVEs with trivy (trivy fs --scanners vuln) when they change
+- buildtest skips `dotnet test` when the solution's only project is a DACPAC (`MSBuild.Sdk.SqlProj`)
+- Protect .gitattributes/.gitignore; block workflow edits outside their '# Maintain in repo:' (#186)
+- ai/global/*.md changes whitelisted for cs-template only; repos that receive it stay blocked (#186)
+- Added check-compose-volumes hook to catch invalid compose volume mount modes (e.g. `:r` for `:ro`)
+- Added check-msbuild-path-separator hook to catch backslash path separators in MSBuild files (#214)
+- run-formatter runs dotnet format on staged .cs files before cscleanup, preferring .slnx over .sln
+- Added test/mode-arg-convention.bats: scripts select git file lists via the all-files helper (#234)
+- check-funfair-props removes src/FunFair.props; fails the commit when owner isn't funfair-tech (#240)
+- sqlfluff hook: fixes and re-stages only staged SQL files; fails if one has unstaged changes (#258)
+- Pre-commit lists the slowest tests and .NET build parts, warning (never failing) over limits (#306)
+- buildtest prints one timings line per run with the time each step took (restore...pack) (#306)
+- Pre-commit attaches per-step timings to each commit as a Pre-commit-Timings trailer (#300)
+- Dotnet tools run via a shared helper using the local tool manifest, falling back to global (#272)
 - Pre-commit output shows how long each hook and runner step took (#279)
-- Reject commits and pushes in repositories under ~/work/reference (overridable via REFERENCE_REPO_ROOT) - #261
+- Reject commits and pushes in repos under ~/work/reference (override: REFERENCE_REPO_ROOT) - #261
 
 ### Fixed
-- The slow build part report no longer warns on a project's share of a fast build: the share rule applies only when the build took at least SLOW_BUILD_SHARE_MIN_BUILD_SECONDS (default 60), because in a small solution every project is a large share of a quick parallel build (#308)
-- The benchmark project-name guard now treats a project as a benchmark project only when its source runs benchmarks (a `Benchmark<T>()` helper call or `BenchmarkRunner.Run`). BenchmarkDotNet `using` directives and `[Benchmark]` attributes, which analyzer test projects carry inside string literals, no longer trigger it (#297)
+- Slow build share warning applies only when the build took SLOW_BUILD_SHARE_MIN_BUILD_SECONDS+ (#308)
+- Benchmark name guard only counts projects whose source runs benchmarks, not string literals (#297)
 - Run sqlfluff lint after sqlfluff fix to catch violations that cannot be auto-fixed (#120)
 - Invoke changelog tool directly rather than via dotnet prefix (#16)
 - install.sh chmod list out of sync after check-secrets was inlined (#15)
@@ -98,78 +98,79 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Repair ansible-lint crash; relax markdownlint line-length rule (#2)
 - remove .pre-commit-config.yaml from .gitignore as this repo is its source — was tracked but ignored
 - buildtest now skips repos with no .csproj files rather than failing
-- all shell scripts now use the correct die/info/success helper implementations with ANSI colour output
+- all shell scripts now use the correct die/info/success helper implementations with ANSI colour
 - buildtest: always restore ruleset file on exit, even when a die error occurs
 - hadolint: ignore DL3018 by using the existing config at .github/linters/.hadolint.yaml
-- Simplified check-ignored-files output parsing by removing verbose flag from git check-ignore and replacing awk with sed
-- buildtest publish now iterates over all TargetFrameworks, passing --framework for each; dies early if no framework is specified in the csproj
-- Use dotnet tool list to detect dotnet tools rather than command -v so local tool manifest installs are found
-- dotnet_tool_installed now checks both command name and package ID columns in dotnet tool list output; all install suggestions now use --local with the package ID; version check removed from check-changelog
-- dotnet_tool_installed now requires command name and package ID to match on the same row using awk, preventing false positives from independent column matches
-- Remove duplicate buildcheck call from buildtest — buildcheck is invoked separately by the pre-commit hook
-- Fix incorrect package IDs in dotnet_tool_installed calls: buildcheck is FunFair.BuildCheck and code-analysis is Credfeto.DotNet.Code.Analysis.Overrides.Cmd
-- Removed shellcheck suppression comments and fixed underlying issues: used while/read loops and xargs in place of unquoted variable expansion, and added .shellcheckrc with external-sources=true to allow following sourced files
+- Simplified check-ignored-files output parsing: no verbose git check-ignore, sed instead of awk
+- buildtest publish iterates all TargetFrameworks with --framework; dies if the csproj has none
+- Use dotnet tool list, not command -v, to detect dotnet tools so local manifest installs are found
+- dotnet_tool_installed checks command and package ID; install hints use --local; no version check
+- dotnet_tool_installed requires command name and package ID to match on the same row (awk)
+- Remove duplicate buildcheck call from buildtest; the pre-commit hook invokes buildcheck separately
+- Fix package IDs in dotnet_tool_installed calls for buildcheck and code-analysis
+- Removed shellcheck suppressions and fixed the issues; added .shellcheckrc with external-sources=true
 - dotenv-linter entry updated to use check subcommand for v4 compatibility
 - end-of-file-fixer no longer modifies CHANGELOG.md, which is owned by the dotnet changelog tool
-- install-deps-debian: fall back to pipx for pylint on Ubuntu 24.04 where python3-pylint apt package was removed
+- install-deps-debian: fall back to pipx for pylint on Ubuntu 24.04 (python3-pylint apt removed)
 - install-deps-debian: use lowercase hadolint-linux-ARCH asset name for hadolint v2.14.0+
 - install-deps-debian: fix dotenv-linter asset template to use x86_64/aarch64 (UARCH) naming
-- Fixed substitution order in install_github_release so UARCH is expanded before ARCH, preventing UARCH from being mangled into Uamd64
-- install_github_release: use python3 JSON parsing for GitHub releases/latest to handle minified API responses reliably
-- Set DOTNET_ROLL_FORWARD=Major when running dotnet tsqllint to allow roll-forward to newer .NET runtimes (#101)
-- Corrected Arch Linux package names in install-deps-arch: bash-bats renamed to bats, python-pre-commit renamed to pre-commit
-- Fix run-bats failing with bats 1.10.x on Ubuntu 24.04 by exporting bats_readlinkf so the inner bats library can locate bats-exec-test correctly
-- Freshness-check acceptance tests now use a per-test mktemp cache directory instead of a BATS_TEST_TMPDIR-derived path, preventing cached SHAs from one test bleeding into the next when bats 1.10.x shares BATS_TEST_TMPDIR across tests in the same file
-- buildtest publish step no longer fails with IL2104 or IL3053 aggregate trim warnings from third-party assemblies that are not yet fully trim-annotated
-- Freshness check now correctly skipped for AI agent in Podman and other OCI containers, not just Docker
-- run-bats derived its tmpdir from whatever TMPDIR happened to be set to, and a run killed hard enough to skip bats' own cleanup trap (e.g. a SIGKILL from an external timeout) left its fixtures behind permanently. In sandboxed environments where TMPDIR points at a small per-login tmpfs, repeated killed runs accumulated thousands of leftover entries there and broke an unrelated tool that walked the same directory. run-bats now uses a predictable, repo-scoped directory under XDG_RUNTIME_DIR when available (wiped and recreated before each run for a guaranteed clean slate), falling back to /tmp with an age-based sweep of stale bats-run-* directories on hosts without XDG_RUNTIME_DIR (#162)
-- run-bats now falls back to /tmp when the repo-scoped XDG_RUNTIME_DIR TMPDIR path would leave no headroom for nested bats/test tmpdirs and mock-socket filenames, preventing spurious AF_UNIX sun_path length failures unrelated to the code under test
-- src/hooks/pre-commit now prepends its own scripts directory to PATH, so language: system wrappers invoked by bare name (run-bats, run-eslint, run-stylelint, run-psscriptanalyzer) resolve reliably regardless of external PATH wiring
-- Install PowerShell as a local dotnet tool in the user's dotnet-tools.json manifest (invoked via 'dotnet pwsh') instead of a global tool, so PSScriptAnalyzer works without requiring ~/.dotnet/tools on PATH; also install the PSScriptAnalyzer module automatically
-- run-psscriptanalyzer now recognises PowerShell installed as either a local or global dotnet tool, matching the other pre-commit hooks, instead of failing when it was only installed globally
-- buildtest now always excludes benchmark test projects from the main dotnet test run and instead runs only the affected benchmark projects individually, sequentially, in a separate step, fixing OutOfMemoryException failures caused by aggressive parallelism racing benchmark assemblies against regular tests; multi-targeted benchmark projects are restricted to their latest target framework
-- Pre-commit hook now blocks .globalconfig, global.json, .sqlfluff, .tsqllint config files, and other shared/synced config in every repository, not just the hooks repo itself (#186)
-- Pre-commit hook was checking for .gitleaks.toml and .yaml-lint.yml, but the real filenames in use are .gitleaks and .yamllint.yml, so neither was ever actually protected; both correct names are now checked (#186)
-- buildtest's per-project benchmark run no longer passes --long-running/--parallel-algorithm flags to dotnet test, since some benchmark test projects' test host rejects them as invalid arguments (exit code 5, zero tests ran) instead of running
-- Fix test/sql.bats acceptance-test fixtures to commit .sqlfluff/.tsqllintrc as a baseline before the tested diff, so they no longer trip the protected-everywhere config-file check introduced in #187 and 'valid SQL passes' genuinely exercises sqlfluff/tsqllint rather than being rejected before either linter runs
-- Pre-commit hook now whitelists cs-template to edit its own canonical .ai-instructions, matching the existing ai/global/*.md whitelist, so the template's own instructions can be maintained through normal commits again
-- Pre-commit hook's empty-stage guard no longer blocks a legitimate message-only 'git commit --amend' of an unpushed commit, detected via the invoking git process's command line (#195)
-- Exclude local dev certs (certs/*.local.{pem,key}, certs/localhost.{pem,key}) from detect-private-key false positives (#203)
-- actionlint hook now runs as a single serialised process, avoiding intermittent pre-commit failures when concurrent hook processes race a firejail-wrapped shellcheck's lock (#205)
-- pylint hook now resolves a repo's own declared Python dependencies (requirements.txt or pyproject.toml [project.dependencies]) via a self-managed venv, instead of only seeing the shared container image's site-packages
-- buildtest/buildcheck now fail immediately with a clear .NET SDK feature-band mismatch message instead of a misleading "tool not installed" diagnosis when the repo's global.json pins an SDK band that isn't installed (#213)
-- pre-commit hook no longer skips all checks for commits consisting solely of renamed files with edited content
-- check-changelog: template blank-check no longer fails with "could not generate reference blank changelog" when mktemp pre-creates an empty reference file (issue #219)
-- check-changelog: template blank-check now surfaces the underlying dotnet changelog error (stderr and exit status) when reference blank changelog generation fails, instead of only a generic message (#221)
-- All-files (baseline) mode now actually lints/fixes CHANGELOG.md, .NET formatting, and package-lock.json registry URLs against the whole tracked tree instead of silently skipping them when nothing is staged (#232)
-- bats tests now use per-test PRE_COMMIT_HOME so parallel runs no longer crash on locked pre-commit SQLite store (#240)
-- test/mode-arg-convention.bats reported a missing src/scripts directory as "fail: command not found"; it now uses a shared fail_test helper
-- shellcheck hook now reports findings in sourced shell libraries, including files outside the repository (opt-out via # shellcheck source=/dev/null); new shellcheck-libraries hook lints extensionless shell libraries with # shellcheck shell= directive
-- bats hook now runs the suite when any shell script (by extension, shebang or # shellcheck shell= directive), test/test_helper.bash or the pre-commit config changes, not only .bats files; it is a no-op in repos without bats tests, but bats must be installed
-- Pre-commit hook and helper scripts (lib/mode-arg.sh, benchmark-test-affected, check-ignored-files, buildtest) now read git file lists NUL-separated, so files with non-ASCII or quoted names (backslash, quote, tab) are detected by name instead of being missed or mis-matched due to git's quoting
+- Fixed install_github_release substitution order so UARCH is expanded before ARCH (no Uamd64)
+- install_github_release: parse GitHub releases/latest with python3 JSON to handle minified responses
+- Set DOTNET_ROLL_FORWARD=Major for dotnet tsqllint to allow roll-forward to newer runtimes (#101)
+- Corrected Arch package names in install-deps-arch: bash-bats->bats, python-pre-commit->pre-commit
+- Fix run-bats with bats 1.10.x on Ubuntu 24.04 by exporting bats_readlinkf to find bats-exec-test
+- Freshness-check tests use a per-test mktemp cache dir so cached SHAs no longer leak between tests
+- buildtest publish no longer fails on IL2104/IL3053 aggregate trim warnings from third-party code
+- Freshness check now skipped for AI agents in Podman and other OCI containers, not just Docker
+- run-bats uses a repo-scoped XDG_RUNTIME_DIR tmpdir (or swept /tmp) so killed runs leave none (#162)
+- run-bats falls back to /tmp when the XDG_RUNTIME_DIR path would break AF_UNIX sun_path length limits
+- src/hooks/pre-commit prepends its scripts directory to PATH so bare-name wrappers resolve reliably
+- Install PowerShell as a local dotnet tool (dotnet pwsh) and the PSScriptAnalyzer module
+- run-psscriptanalyzer recognises PowerShell installed as a local or global dotnet tool
+- buildtest runs affected benchmark projects separately and sequentially, fixing OutOfMemoryException
+- Pre-commit hook blocks .globalconfig, global.json, .sqlfluff, .tsqllint etc. in every repo (#186)
+- Pre-commit hook now protects the real filenames .gitleaks and .yamllint.yml (#186)
+- buildtest's benchmark run no longer passes --long-running/--parallel-algorithm to dotnet test
+- Fix test/sql.bats fixtures to commit .sqlfluff/.tsqllintrc first so they don't trip the #187 check
+- Pre-commit hook whitelists cs-template to edit its own canonical .ai-instructions
+- Empty-stage guard no longer blocks a message-only 'git commit --amend' of an unpushed commit (#195)
+- Exclude local dev certs (certs/*.local.*, certs/localhost.*) from detect-private-key (#203)
+- actionlint hook runs as one serialised process, avoiding firejail shellcheck lock races (#205)
+- pylint hook resolves a repo's declared Python dependencies via a self-managed venv
+- buildtest/buildcheck fail fast with a clear SDK feature-band mismatch message for global.json (#213)
+- pre-commit hook no longer skips all checks for commits of only renamed files with edited content
+- check-changelog: template blank-check no longer fails when mktemp pre-creates the reference (#219)
+- check-changelog: template blank-check shows the dotnet changelog error when generation fails (#221)
+- All-files mode now lints CHANGELOG.md, .NET formatting and package-lock.json URLs on the tree (#232)
+- bats tests use per-test PRE_COMMIT_HOME so parallel runs don't crash on a locked SQLite store (#240)
+- test/mode-arg-convention.bats now reports a missing src/scripts via a shared fail_test helper
+- shellcheck hook reports findings in sourced libraries; new shellcheck-libraries hook for shell libs
+- bats hook runs when any shell script, test/test_helper.bash or the pre-commit config changes
+- Pre-commit hook and helper scripts read git file lists NUL-separated, so odd filenames are handled
 - run-bats: pass --print-output-on-failure so failed tests show command output (#243)
 - Made the run-pylint wrapper venv bats tests hermetic by isolating the pip cache per test (#245)
-- Tools installed from GitHub releases into /usr/local/bin are now root-owned and world-executable whatever the caller's umask or the owner and mode the release archive recorded
-- install --system now leaves the system git config readable by all users whatever the caller's umask, and first repairs one an earlier install left unreadable, so a restrictive umask such as 027 no longer makes git unusable
-- hadolint now installs on aarch64 (install-deps-debian requested a release asset that does not exist; hadolint publishes arm64)
-- pre-commit: only run sqlfluff fix on staged SQL files in commit mode and fail if a staged SQL file has unstaged changes, so unstaged SQL is no longer swept into the commit (#258)
-- pre-commit: fail the hook when re-staging sqlfluff fixes (git diff/git add) fails instead of committing unfixed SQL (#257)
+- Tools installed from GitHub releases into /usr/local/bin are root-owned and world-executable
+- install --system leaves the system git config world-readable whatever the umask, repairing old ones
+- hadolint now installs on aarch64 (install-deps-debian requested a nonexistent release asset)
+- pre-commit: sqlfluff fixes only staged SQL in commit mode; fails if it has unstaged changes (#258)
+- pre-commit: fail the hook when re-staging sqlfluff fixes fails, not commit unfixed SQL (#257)
 - Pre-commit dotnet install-location check accepts a symlinked /usr/share/dotnet (#284)
-- Bats test helper resolves a symlinked /usr/share/dotnet when choosing the expected dotnet path, and the PowerShell tests check for dotnet on TEST_PATH
-- install --system now works from a read-only, root-owned copy: only files that are not already executable are made executable (retrying with sudo), no per-user run-* wrapper links are created because the shared hook puts the scripts on PATH for every user, and composite-action-lint is copied into /usr/local/bin so every user can run it (#280)
-- Install the pipx hook tools and the npm linters (markdownlint-cli, eslint, stylelint, stylelint-config-standard) once for every account in shared locations (/opt/pipx and /usr/local/bin), running on a Node.js every account can run (pacman nodejs and npm on Arch, or the checksum-verified nodejs.org LTS in /usr/local on Debian/Ubuntu), so system-wide hooks work for every user, and check-setup --system fails npm linters or a node that only resolve under $HOME (#287)
-- dotnet format in pre-commit now applies its IDE style and analyzer fixes to staged .cs files: it was given absolute --include paths, which match nothing, so it silently changed nothing (#302)
-- pipx_ensure now upgrades pipx packages that are already installed (detected with pipx list --short) instead of only installing missing ones, so re-running the install picks up newer versions (#289)
-- install_npm_globals skips with a warning instead of failing the whole install when npm is not on PATH (for example a system node without the separate npm package) (#273)
-- Directory.Build.targets is now protected from being added, changed or deleted in every repo, at any depth, as Directory.Build.props and .globalconfig already were (#277)
-- Clear inherited GIT_* repository variables in run-bats and the bats test helper so fixtures cannot write to the caller's repository when committing from a git worktree - #296
-- Shared install of the cscleanup dotnet tool and actionlint so system-wide hooks work for every account (actionlint comes from a checksum-verified GitHub release); check-setup --system now fails tools that resolve only under the user's home directory and suggests a shared pipx install (#290)
-- install's cross-scope check now fails with a clear error naming the file when the other scope's git config is unreadable, instead of silently passing (#264)
+- Bats helper resolves a symlinked /usr/share/dotnet; PowerShell tests check dotnet on TEST_PATH
+- install --system works from a read-only root-owned copy; composite-action-lint copied to bin (#280)
+- Install pipx tools, npm linters and Node.js in shared locations so system-wide hooks work (#287)
+- dotnet format in pre-commit now fixes staged .cs files (absolute --include paths matched none) #302
+- pipx_ensure now upgrades already-installed pipx packages, not only installing missing ones (#289)
+- install_npm_globals warns and skips instead of failing the install when npm is not on PATH (#273)
+- Directory.Build.targets is now protected from being added, changed or deleted in every repo (#277)
+- Clear inherited GIT_* variables in run-bats and the bats helper so fixtures stay isolated - #296
+- Shared install of cscleanup and actionlint; check-setup --system fails home-only tools (#290)
+- install's cross-scope check fails clearly when the other scope's git config is unreadable (#264)
 - Removed em dashes from scripts, tests and docs and added a check rejecting them - #252
+- Shellcheck now runs under a memory and time cap, one process per file (#322)
 
 ### Changed
-- Benchmark test projects are recognised only by the name *.Benchmark.Tests (case-sensitive); the BenchMark, Bench, singular .Test and other case variants are no longer treated as benchmark projects (#294)
-- Replaced csharpier with Credfeto.DotNet.Repo.Formatter (cscleanup) for C# formatting in pre-commit hooks
+- Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
+- Replaced csharpier with Credfeto.DotNet.Repo.Formatter (cscleanup) for C# formatting in pre-commit
 - Extended cscleanup formatter to also process staged .csproj files
 - Pass all staged files to cscleanup in a single invocation rather than one call per file
 - Replace custom check-secrets script with official TruffleHog pre-commit hook (#13)
@@ -182,30 +183,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Install nvm from package repo rather than a custom curl function
 - Only run npm steps when node is active in nvm
 - align ai/local/index.md with cs-template standard (blank line before list, git URLs in backticks)
-- buildtest: removed unused command-line argument parsing; hardcoded http-cache clear and release ruleset
+- buildtest: removed unused argument parsing; hardcoded http-cache clear and release ruleset
 - buildtest: publish each project with IsPublishable=true after testing
 - split actionlint to workflows only; add composite-action-lint hook for .github/actions
 - hooks freshness check: support stripped installs with HEAD/UPSTREAM from .env when .git is absent
-- Renamed install.sh, install-deps-arch.sh, and install-deps-debian.sh to remove .sh extension, matching the no-extension convention used by scripts in scripts/
-- sqlfluff check now runs fix (auto-correcting style violations) and re-stages any modified files; exports SQLFLUFF_EXECUTED so local scripts can skip a redundant run
-- install now delegates its setup status report to the check-setup script and aborts when the environment is not fully configured
-- Documented the fixer-script staging and exit-code convention in ai/local/scripts.instructions.md: a fixer must re-stage what it modifies and return 0 on success regardless of whether anything changed, with no special exit code for 'succeeded and changed something'
-- install now refuses to install as a global hook when a system hook is already configured, and vice versa, to prevent conflicting hook installs
-- cs-template, funfair-server-template, and funfair-treasury-reporting can no longer edit .ai-instructions or ai/global/*.md through the pre-commit hook, since those files are now blocked unconditionally in every repository (#186); another mechanism will be needed to update them going forward
-- A file in the always-blocked-everywhere list (.globalconfig, .editorconfig, .ansible-lint, .gitattributes, .gitleaks, .yamllint.yml, root .gitignore, etc.) is now exempted from the block when its already-committed content declares the current repo as its '# Maintain in repo:' owner, restoring the declared owner's ability to maintain its own canonical copy (#186)
-- Run bats test suite in parallel using CPU-count-derived --jobs N in run-bats and acceptance-test (#211)
-- buildtest: skip benchmark tests when the resolved .NET SDK is a pre-release build, since they are expected to fail against one
-- Pre-commit hook: CONTRIBUTING.md (at any depth) can now only be changed in cs-template, like other shared conformance files
-- README and local AI instructions now describe all hooks as language: system and state that wrapper scripts need no PATH symlink because the hook prepends $SCRIPTS_DIR to PATH
-- Shared install helpers (install_release_linters, install_npm_globals, install_composite_action_lint) moved into lib/common.sh and are used by both install-deps scripts
+- Renamed install.sh, install-deps-arch.sh and install-deps-debian.sh to drop the .sh extension
+- sqlfluff check runs fix and re-stages modified files; exports SQLFLUFF_EXECUTED for local scripts
+- install delegates its setup status report to check-setup and aborts when not fully configured
+- Documented the fixer-script staging and exit-code convention in ai/local/scripts.instructions.md
+- install refuses a global hook when a system hook is configured, and vice versa
+- Template repos can no longer edit .ai-instructions or ai/global/*.md; now blocked everywhere (#186)
+- An always-blocked file is exempt when its committed '# Maintain in repo:' names this repo (#186)
+- Run bats suite in parallel using CPU-count-derived --jobs N in run-bats and acceptance-test (#211)
+- buildtest: skip benchmark tests when the resolved .NET SDK is a pre-release build
+- Pre-commit hook: CONTRIBUTING.md (at any depth) can now only be changed in cs-template
+- README and local AI instructions describe all hooks as language: system with $SCRIPTS_DIR on PATH
+- Shared install helpers moved into lib/common.sh and used by both install-deps scripts
 - install script uses the info output helper for messaging
-- install-deps-arch no longer requires an AUR helper (paru/yay); nvm, python-cfn-lint, sqlfluff and curl now come from pacman repos (Chaotic-AUR expected as configured), and hadolint and dotenv-linter from GitHub releases
-- README: dependency tables and notes corrected to match the install scripts, cscleanup documented as a local dotnet tool, Node.js/nvm notes clarified, and em dashes removed
-- cscleanup is now installed as a local dotnet tool in the $HOME manifest instead of a global tool, and check-setup's install hint gives the local install command
-- lib/common.sh die and the new warn helper write to stderr; status output uses the info and success helpers
-- run-bats on commit runs only the bats test files the staged files affect: a changed script runs its own tests, the tests that name it and, one level up, the tests of scripts that run or source it, plus any test marked '# run-bats: always'; the whole suite runs when a file maps to no test, a test helper or src/.pre-commit-config.yaml changes, or a staged deletion or rename could break a test; RUN_BATS_FULL=1 forces the whole suite, and --all-files and no-argument runs are unchanged (#276)
-- test/linters.bats split into per-area test/linters-*.bats files so bats --jobs can spread them across workers (#262)
-- Pre-commit runs dotnet format and cscleanup inside the build/test step, after its one solution restore and before the build, so each .NET commit restores once instead of twice; the separate run-formatter script is removed (#302)
+- install-deps-arch no longer needs an AUR helper; tools come from pacman repos or GitHub releases
+- README: dependency tables corrected, cscleanup documented as local tool, Node.js/nvm notes clarified
+- cscleanup is installed as a local dotnet tool in the $HOME manifest; check-setup hint updated
+- lib/common.sh die and the new warn helper write to stderr; status output uses info/success
+- run-bats on commit runs only bats tests affected by staged files; RUN_BATS_FULL=1 runs all (#276)
+- test/linters.bats split into per-area test/linters-*.bats files for bats --jobs (#262)
+- Pre-commit runs dotnet format and cscleanup in the build/test step, restoring once not twice (#302)
 
 ### Deprecated
 ### Removed

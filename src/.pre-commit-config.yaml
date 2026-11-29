@@ -148,10 +148,15 @@ repos:
       # from the repo root rather than the script's directory.
       # Sourced files outside the repo are linted too; opt one out with
       # `# shellcheck source=/dev/null` on the line above its `source`.
+      # run-shellcheck checks each file in its own shellcheck process under a
+      # memory and a time cap (SHELLCHECK_MEMORY_LIMIT_BYTES, default 2 GiB;
+      # SHELLCHECK_TIMEOUT_SECONDS, default 120), so a pathological file fails
+      # its check instead of exhausting the host's memory (#322). The trailing
+      # -- separates these options from the files pre-commit appends.
       - id: shellcheck
         name: shellcheck
-        entry: shellcheck
-        args: [-x, --check-sourced, --source-path=SCRIPTDIR]
+        entry: run-shellcheck
+        args: [-x, --check-sourced, --source-path=SCRIPTDIR, --]
         language: system
         types: [shell]
 
@@ -245,9 +250,12 @@ repos:
       # firejail serialises sandbox startup through one global lockfile and
       # fails rather than waits, so concurrent processes race for it and fail
       # intermittently. See #205.
+      # -shellcheck=run-shellcheck runs each embedded script's shellcheck
+      # under the same memory and time caps as the shellcheck hook (#322).
       - id: actionlint
         name: actionlint
         entry: actionlint
+        args: [-shellcheck=run-shellcheck]
         language: system
         files: ^\.github/workflows/.*\.(yml|yaml)$
         require_serial: true

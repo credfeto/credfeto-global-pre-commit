@@ -281,8 +281,8 @@ installs nothing itself and each tool must be on `PATH`:
 | VALIDATE_* | Tool | File trigger |
 | --- | --- | --- |
 | `VALIDATE_JSON` / `VALIDATE_XML` / `VALIDATE_YAML` (syntax) | `check-json` / `check-xml` / `check-yaml` (from the `pre-commit-hooks` pip package) | `*.json` / `*.xml` / `*.yaml/yml` |
-| `VALIDATE_BASH` | `shellcheck` | Shell scripts (by extension or shebang) |
-| `VALIDATE_BASH` (shell libraries) | `shellcheck` (via `run-shellcheck-libraries`) | Extensionless text files whose first line is a `# shellcheck shell=...` directive |
+| `VALIDATE_BASH` | `shellcheck` (via `run-shellcheck`) | Shell scripts (by extension or shebang) |
+| `VALIDATE_BASH` (shell libraries) | `shellcheck` (via `run-shellcheck-libraries` and `run-shellcheck`) | Extensionless text files whose first line is a `# shellcheck shell=...` directive |
 | `VALIDATE_YAML` (style) | `yamllint` | `*.yaml/yml` |
 | `VALIDATE_PYTHON` | `flake8` | `*.py` |
 | `VALIDATE_MD` | `markdownlint` | `*.md` (except `CHANGELOG.md`) |
@@ -305,6 +305,28 @@ sourced file as well, including files outside the repository such as
 a system or third-party file it cannot fix should put
 `# shellcheck source=/dev/null` on the line above that `source` to opt the file
 out; `# shellcheck disable=SC1091` does not.
+
+#### shellcheck memory and time caps
+
+shellcheck can use unbounded memory on a pathological input (shellcheck 0.11
+has been seen to reach several GB on one ~1 MB bats file), which on a shared
+host ends with the OOM killer taking down an unrelated process. So both
+shellcheck hooks, and actionlint's embedded shellcheck
+(`-shellcheck=run-shellcheck`), run through `run-shellcheck`. It checks each
+file in its own shellcheck process under `prlimit --as` (or `ulimit -v` in a
+child `sh` when `prlimit` is not installed) and `timeout`:
+
+| Variable | Default | Cap |
+| --- | --- | --- |
+| `SHELLCHECK_MEMORY_LIMIT_BYTES` | `2147483648` (2 GiB) | Address space per shellcheck process, in bytes |
+| `SHELLCHECK_TIMEOUT_SECONDS` | `120` | Wall-clock time per shellcheck process; a process still running 10 s later is killed |
+
+Setting either one to `0` disables that cap. A file that hits a cap fails the
+hook with a message naming the file and the cap (for example
+`run-shellcheck: big.bats: shellcheck exceeded the memory cap of 2147483648
+bytes (SHELLCHECK_MEMORY_LIMIT_BYTES) and ran out of memory; the file was not
+checked`), so it is never mistaken for a lint finding or a pass. Exit status
+is `1` for lint findings and `2` when a file could not be checked.
 
 **Additional security checks** (not part of the Super-linter `VALIDATE_*` set, added independently; tool must be on PATH):
 
@@ -663,7 +685,8 @@ system package manager rather than `pre-commit autoupdate`.
 | `scripts/check-merge-commits` | Port of [check-no-merge-commits](https://github.com/funfair-tech/funfair-server-template/blob/main/.github/actions/check-no-merge-commits/action.yml) |
 | `scripts/run-eslint` | Wrapper for eslint; skips silently if no `package.json` or eslint config |
 | `scripts/run-stylelint` | Wrapper for stylelint; skips silently if no `package.json` |
-| `scripts/run-shellcheck-libraries` | Wrapper for shellcheck that lints extensionless, shebang-less shell libraries whose first line is a `# shellcheck shell=...` directive |
+| `scripts/run-shellcheck` | Wrapper for shellcheck that checks each file in its own shellcheck process under a memory and a time cap (see [shellcheck memory and time caps](#shellcheck-memory-and-time-caps)) |
+| `scripts/run-shellcheck-libraries` | Wrapper for shellcheck that lints extensionless, shebang-less shell libraries whose first line is a `# shellcheck shell=...` directive, through `run-shellcheck` |
 | `scripts/run-bats` | Wrapper for bats, runs the `test/` files the staged files affect, or the whole suite when they cannot be narrowed down (see [Bats test selection](#bats-test-selection-run-bats)), then lists the slowest tests (see [Slow tests and slow build parts](#slow-tests-and-slow-build-parts)) |
 | `scripts/run-pylint` | Wrapper for pylint, runs it from a cached venv layered on the system pylint when the repo declares Python dependencies (`requirements.txt` or `pyproject.toml`) so the repo's own imports resolve, otherwise runs system pylint directly |
 | `scripts/lib/dotnet-tool.sh` | Local addition, finds and runs the dotnet tools the hook and `buildcheck`, `buildtest` and `check-changelog` use: from a local tool manifest found from the working directory (run as `dotnet <command>`), else a global install on `PATH` (run as `<command>`), else a global install in `$HOME/.dotnet/tools`, failing with a not installed error otherwise. The method found is exported as `DOTNET_TOOL_RUN_<COMMAND>` (the command upper-cased, other characters as `_`), so the scripts the hook runs reuse it without looking the tool up again |
