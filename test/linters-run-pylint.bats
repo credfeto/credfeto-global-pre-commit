@@ -92,12 +92,7 @@ _assert_ran_without_venv() {
 }
 
 @test "run-pylint wrapper behaves like plain pylint when the repo declares no dependency manifest" {
-    if ! command -v pylint > /dev/null 2>&1; then
-        skip "pylint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pylint pre-commit
     local T
     T="$(make_repo feature/pylint-wrapper-no-manifest)"
     printf '%s' "${PYLINT_WRAPPER_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -108,12 +103,7 @@ _assert_ran_without_venv() {
 }
 
 @test "run-pylint wrapper does not build a venv for a pyproject.toml with no [project.dependencies]" {
-    if ! command -v pylint > /dev/null 2>&1; then
-        skip "pylint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pylint pre-commit
     local T
     T="$(make_repo feature/pylint-wrapper-pyproject-no-deps)"
     printf '%s' "${PYLINT_WRAPPER_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -128,12 +118,7 @@ EOF
 }
 
 @test "run-pylint wrapper falls back to system pylint when a declared dependency cannot be installed" {
-    if ! command -v pylint > /dev/null 2>&1; then
-        skip "pylint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pylint pre-commit
     local T
     T="$(make_repo feature/pylint-wrapper-install-fail)"
     printf '%s' "${PYLINT_WRAPPER_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -146,12 +131,7 @@ EOF
 }
 
 @test "run-pylint wrapper installs requirements.txt dependencies into a cached venv so pylint resolves the import" {
-    if ! command -v pylint > /dev/null 2>&1; then
-        skip "pylint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pylint pre-commit
     local T
     _require_functional_venv
     PIP_TEST_CACHE="$(mktemp -d)"
@@ -165,12 +145,7 @@ EOF
 }
 
 @test "run-pylint wrapper reuses the cached venv when requirements.txt is unchanged" {
-    if ! command -v pylint > /dev/null 2>&1; then
-        skip "pylint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pylint pre-commit
     local T _venv_python _inode_before _inode_after
     _require_functional_venv
     PIP_TEST_CACHE="$(mktemp -d)"
@@ -189,12 +164,7 @@ EOF
 }
 
 @test "run-pylint wrapper rebuilds the venv when requirements.txt changes" {
-    if ! command -v pylint > /dev/null 2>&1; then
-        skip "pylint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pylint pre-commit
     local T _venv_python _stamp _hash_after
     _require_functional_venv
     PIP_TEST_CACHE="$(mktemp -d)"
@@ -232,12 +202,7 @@ EOF
 }
 
 @test "run-pylint wrapper installs pyproject.toml [project.dependencies] into a cached venv so pylint resolves the import" {
-    if ! command -v pylint > /dev/null 2>&1; then
-        skip "pylint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pylint pre-commit
     local T
     _require_functional_venv
     PIP_TEST_CACHE="$(mktemp -d)"

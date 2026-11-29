@@ -67,12 +67,7 @@ greet
 # ── shellcheck ────────────────────────────────────────────────────────────────
 
 @test "broken shell script (SC2086/SC3014) is rejected" {
-    if ! command -v shellcheck > /dev/null 2>&1; then
-        skip "shellcheck not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools shellcheck pre-commit
     local T
     T="$(make_repo feature/broken-sh-test)"
     printf '%s' "${SHELLCHECK_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -84,12 +79,7 @@ greet
 }
 
 @test "clean shell script passes" {
-    if ! command -v shellcheck > /dev/null 2>&1; then
-        skip "shellcheck not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools shellcheck pre-commit
     local T
     T="$(make_repo feature/clean-sh-test)"
     printf '%s' "${SHELLCHECK_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -103,12 +93,7 @@ greet
 # The library is extensionless with no shebang, so the shell-typed hook never
 # selects it directly: its finding can only surface through --check-sourced.
 @test "shell script sourcing a broken library is rejected" {
-    if ! command -v shellcheck > /dev/null 2>&1; then
-        skip "shellcheck not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools shellcheck pre-commit
     local T
     T="$(make_repo feature/sourced-broken-lib-test)"
     printf '%s' "${SHELLCHECK_SOURCED_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -122,12 +107,7 @@ greet
 }
 
 @test "shell script sourcing a clean library passes" {
-    if ! command -v shellcheck > /dev/null 2>&1; then
-        skip "shellcheck not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools shellcheck pre-commit
     local T
     T="$(make_repo feature/sourced-clean-lib-test)"
     printf '%s' "${SHELLCHECK_SOURCED_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -140,12 +120,7 @@ greet
 }
 
 @test "standalone shell library with a shellcheck directive and a finding is rejected" {
-    if ! command -v shellcheck > /dev/null 2>&1; then
-        skip "shellcheck not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools shellcheck pre-commit
     local T
     T="$(make_repo feature/standalone-broken-lib-test)"
     printf '%s' "${SHELLCHECK_LIBRARIES_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -161,12 +136,7 @@ greet
 # it would fail shellcheck (no shebang or directive) if the wrapper linted every
 # offered file instead of only directive-carrying libraries.
 @test "standalone clean shell library with a shellcheck directive passes" {
-    if ! command -v shellcheck > /dev/null 2>&1; then
-        skip "shellcheck not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools shellcheck pre-commit
     local T
     T="$(make_repo feature/standalone-clean-lib-test)"
     printf '%s' "${SHELLCHECK_LIBRARIES_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -181,12 +151,7 @@ greet
 
 # Covers the wrapper's no-qualifying-files exit: no staged file carries a directive.
 @test "text files without a shellcheck directive are skipped by the library hook" {
-    if ! command -v shellcheck > /dev/null 2>&1; then
-        skip "shellcheck not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools shellcheck pre-commit
     local T
     T="$(make_repo feature/no-directive-lib-test)"
     printf '%s' "${SHELLCHECK_LIBRARIES_CONFIG}" > "${T}/.pre-commit-config.yaml"

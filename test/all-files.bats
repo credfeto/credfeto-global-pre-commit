@@ -66,12 +66,7 @@ SHELLCHECK_CONFIG='repos:
 # ── whole-tree detection ──────────────────────────────────────────────────────
 
 @test "all-files mode detects a tracked but unstaged lint violation" {
-    if ! command -v shellcheck > /dev/null 2>&1; then
-        skip "shellcheck not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools shellcheck pre-commit
     local T
     T="$(make_repo feature/all-files-lint-violation-test)"
     printf '%s' "${SHELLCHECK_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -84,12 +79,7 @@ SHELLCHECK_CONFIG='repos:
 }
 
 @test "all-files mode passes when tracked files are clean" {
-    if ! command -v shellcheck > /dev/null 2>&1; then
-        skip "shellcheck not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools shellcheck pre-commit
     local T
     T="$(make_repo feature/all-files-lint-clean-test)"
     printf '%s' "${SHELLCHECK_CONFIG}" > "${T}/.pre-commit-config.yaml"

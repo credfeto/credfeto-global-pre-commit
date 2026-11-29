@@ -28,12 +28,7 @@ FLAKE8_CONFIG='repos:
 # ── pylint ────────────────────────────────────────────────────────────────────
 
 @test "Python file with undefined variable (E0602) is rejected" {
-    if ! command -v pylint > /dev/null 2>&1; then
-        skip "pylint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pylint pre-commit
     local T
     T="$(make_repo feature/broken-py-test)"
     printf '%s' "${PYLINT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -44,12 +39,7 @@ FLAKE8_CONFIG='repos:
 }
 
 @test "clean Python file passes pylint" {
-    if ! command -v pylint > /dev/null 2>&1; then
-        skip "pylint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pylint pre-commit
     local T
     T="$(make_repo feature/valid-py-test)"
     printf '%s' "${PYLINT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -62,12 +52,7 @@ FLAKE8_CONFIG='repos:
 # ── flake8 ────────────────────────────────────────────────────────────────────
 
 @test "Python file with unused import (F401) is rejected by flake8" {
-    if ! command -v flake8 > /dev/null 2>&1; then
-        skip "flake8 not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools flake8 pre-commit
     local T
     T="$(make_repo feature/broken-py-flake8-test)"
     printf '%s' "${FLAKE8_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -78,12 +63,7 @@ FLAKE8_CONFIG='repos:
 }
 
 @test "clean Python file passes flake8" {
-    if ! command -v flake8 > /dev/null 2>&1; then
-        skip "flake8 not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools flake8 pre-commit
     local T
     T="$(make_repo feature/valid-py-flake8-test)"
     printf '%s' "${FLAKE8_CONFIG}" > "${T}/.pre-commit-config.yaml"

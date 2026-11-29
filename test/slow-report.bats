@@ -591,7 +591,7 @@ make_bats_repo() {
 
 @test "a commit through the hook prints the bats slowest tests block that pre-commit would hide" {
     skip_unless_bats
-    command -v pre-commit > /dev/null 2>&1 || skip "pre-commit not installed"
+    require_tools pre-commit
     local T
     T="$(make_repo feature/slow-bats)"
     printf 'repos:
@@ -618,5 +618,5 @@ make_bats_repo() {
 }
 
 skip_unless_bats() {
-    command -v bats > /dev/null 2>&1 || skip "bats not installed"
+    require_tools bats
 }

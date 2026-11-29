@@ -8,12 +8,7 @@ load test_helper
 # ── eslint ────────────────────────────────────────────────────────────────────
 
 @test "JavaScript with unused variable is rejected" {
-    if ! command -v eslint > /dev/null 2>&1; then
-        skip "eslint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools eslint pre-commit
     local T ESLINT_CONFIG
     T="$(make_repo feature/broken-js-test)"
     ESLINT_CONFIG="repos:
@@ -35,12 +30,7 @@ load test_helper
 }
 
 @test "clean JavaScript passes" {
-    if ! command -v eslint > /dev/null 2>&1; then
-        skip "eslint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools eslint pre-commit
     local T ESLINT_CONFIG
     T="$(make_repo feature/valid-js-test)"
     ESLINT_CONFIG="repos:
@@ -64,12 +54,7 @@ load test_helper
 # ── stylelint ─────────────────────────────────────────────────────────────────
 
 @test "CSS with empty block is rejected" {
-    if ! command -v stylelint > /dev/null 2>&1; then
-        skip "stylelint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools stylelint pre-commit
     local T STYLELINT_CONFIG
     T="$(make_repo feature/broken-css-test)"
     STYLELINT_CONFIG="repos:
@@ -91,12 +76,7 @@ load test_helper
 }
 
 @test "valid CSS passes" {
-    if ! command -v stylelint > /dev/null 2>&1; then
-        skip "stylelint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools stylelint pre-commit
     local T STYLELINT_CONFIG
     T="$(make_repo feature/valid-css-test)"
     STYLELINT_CONFIG="repos:

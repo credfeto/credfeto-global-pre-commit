@@ -35,12 +35,7 @@ BATS_TRIGGER_CONFIG="$(bats_hook_config "${REPO_DIR}/src/scripts/run-bats")"
 # the same while still exercising the XDG_RUNTIME_DIR path.
 
 @test "failing bats test blocks commit" {
-    if ! command -v bats > /dev/null 2>&1; then
-        skip "bats not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools bats pre-commit
     local T
     T="$(make_repo feature/failing-bats-test)"
     printf '%s\n' "${BATS_TRIGGER_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -55,12 +50,7 @@ BATS_TRIGGER_CONFIG="$(bats_hook_config "${REPO_DIR}/src/scripts/run-bats")"
 }
 
 @test "passing bats tests allow commit" {
-    if ! command -v bats > /dev/null 2>&1; then
-        skip "bats not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools bats pre-commit
     local T
     T="$(make_repo feature/passing-bats-test)"
     printf '%s\n' "${BATS_TRIGGER_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -72,12 +62,7 @@ BATS_TRIGGER_CONFIG="$(bats_hook_config "${REPO_DIR}/src/scripts/run-bats")"
 }
 
 @test "failing bats test shows the output captured by run" {
-    if ! command -v bats > /dev/null 2>&1; then
-        skip "bats not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools bats pre-commit
     local T
     T="$(make_repo feature/print-output-on-failure)"
     printf '%s\n' "${BATS_TRIGGER_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -93,12 +78,7 @@ BATS_TRIGGER_CONFIG="$(bats_hook_config "${REPO_DIR}/src/scripts/run-bats")"
 }
 
 @test "run-bats pins its tmpdir under /tmp regardless of ambient TMPDIR" {
-    if ! command -v bats > /dev/null 2>&1; then
-        skip "bats not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools bats pre-commit
     local T
     T="$(make_repo feature/tmpdir-location)"
     printf '%s\n' "${BATS_TRIGGER_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -118,12 +98,7 @@ BATS_TRIGGER_CONFIG="$(bats_hook_config "${REPO_DIR}/src/scripts/run-bats")"
 }
 
 @test "run-bats uses XDG_RUNTIME_DIR/<owner>/<repo>/bats for a remote-tracked repo" {
-    if ! command -v bats > /dev/null 2>&1; then
-        skip "bats not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools bats pre-commit
     local T _fake_xdg
     T="$(make_repo feature/xdg-remote)"
     git -C "${T}" remote add origin "git@github.com:acme/widget.git"
@@ -147,12 +122,7 @@ BATS_TRIGGER_CONFIG="$(bats_hook_config "${REPO_DIR}/src/scripts/run-bats")"
 }
 
 @test "run-bats uses XDG_RUNTIME_DIR/_local/<basename>/bats for a local-only repo" {
-    if ! command -v bats > /dev/null 2>&1; then
-        skip "bats not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools bats pre-commit
     local T _fake_xdg
     T="$(make_repo feature/xdg-local)"
     # Deliberately short and flat, like a real XDG_RUNTIME_DIR (e.g.
@@ -175,12 +145,7 @@ BATS_TRIGGER_CONFIG="$(bats_hook_config "${REPO_DIR}/src/scripts/run-bats")"
 }
 
 @test "run-bats falls back to /tmp when the resolved XDG_RUNTIME_DIR path would be too long for AF_UNIX sun_path" {
-    if ! command -v bats > /dev/null 2>&1; then
-        skip "bats not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools bats pre-commit
     local T _fake_xdg
     T="$(make_repo feature/xdg-too-long)"
     # A realistic-length owner/repo pair (matches the credfeto/credfeto-orchestrator
@@ -226,12 +191,7 @@ BATS_TRIGGER_CONFIG="$(bats_hook_config "${REPO_DIR}/src/scripts/run-bats")"
 }
 
 @test "bats hook passes when no test directory exists" {
-    if ! command -v bats > /dev/null 2>&1; then
-        skip "bats not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools bats pre-commit
     local T
     T="$(make_repo feature/no-test-dir-bats)"
     printf '%s\n' "${BATS_TRIGGER_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -244,12 +204,7 @@ BATS_TRIGGER_CONFIG="$(bats_hook_config "${REPO_DIR}/src/scripts/run-bats")"
 }
 
 @test "bare-name run-bats wrapper resolves when scripts dir is not on the ambient PATH" {
-    if ! command -v bats > /dev/null 2>&1; then
-        skip "bats not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools bats pre-commit
     local T _stripped_path
     T="$(make_repo feature/bare-name-path-test)"
     # Reproduces #173: entry is a bare command name (as in the real
@@ -352,16 +307,8 @@ assert_bats_not_invoked() {
         fail_with_run_output "$1" "$2" 0
 }
 
-# skip_unless_installed <command>...
-skip_unless_installed() {
-    local _command
-    for _command in "$@"; do
-        command -v "${_command}" > /dev/null 2>&1 || skip "${_command} not installed"
-    done
-}
-
 @test "staged shell script with no .bats file runs a failing suite and blocks the commit" {
-    skip_unless_installed bats pre-commit
+    require_tools bats pre-commit
     local T
     T="$(make_trigger_repo false)"
     stage_and_run_bats_hook "${T}" script.sh $'#!/bin/sh\necho hello\n'
@@ -369,7 +316,7 @@ skip_unless_installed() {
 }
 
 @test "staged shell script with no .bats file runs a passing suite and allows the commit" {
-    skip_unless_installed bats pre-commit
+    require_tools bats pre-commit
     local T
     T="$(make_trigger_repo true)"
     stage_and_run_bats_hook "${T}" script.sh $'#!/bin/sh\necho hello\n'
@@ -377,7 +324,7 @@ skip_unless_installed() {
 }
 
 @test "staged README.md alone does not run a failing suite" {
-    skip_unless_installed bats pre-commit
+    require_tools bats pre-commit
     local T
     T="$(make_trigger_repo false)"
     stage_and_run_bats_hook "${T}" README.md $'# Title\n'
@@ -385,7 +332,7 @@ skip_unless_installed() {
 }
 
 @test "staged test/test_helper.bash runs the suite" {
-    skip_unless_installed bats pre-commit
+    require_tools bats pre-commit
     local T
     T="$(make_trigger_repo false)"
     stage_and_run_bats_hook "${T}" test/test_helper.bash $'helper() { true; }\n'
@@ -393,7 +340,7 @@ skip_unless_installed() {
 }
 
 @test "staged src/.pre-commit-config.yaml runs the suite" {
-    skip_unless_installed bats pre-commit
+    require_tools bats pre-commit
     local T
     T="$(make_trigger_repo false)"
     stage_and_run_bats_hook "${T}" src/.pre-commit-config.yaml $'repos: []\n'
@@ -401,7 +348,7 @@ skip_unless_installed() {
 }
 
 @test "staged extensionless file with a shellcheck shell=bash first line runs the suite" {
-    skip_unless_installed bats pre-commit
+    require_tools bats pre-commit
     local T
     T="$(make_trigger_repo false)"
     stage_and_run_bats_hook "${T}" library $'# shellcheck shell=bash\nhelper() { true; }\n'
@@ -409,7 +356,7 @@ skip_unless_installed() {
 }
 
 @test "staged extensionless files with env -S bash and /usr/local/bin/bash shebangs each run the suite" {
-    skip_unless_installed bats pre-commit
+    require_tools bats pre-commit
     local T shebang
     T="$(make_trigger_repo false)"
     for shebang in '#!/usr/bin/env -S bash' '#!/usr/local/bin/bash'; do
@@ -420,7 +367,7 @@ skip_unless_installed() {
 }
 
 @test "staged extensionless file with an env python3 shebang does not run a failing suite" {
-    skip_unless_installed bats pre-commit
+    require_tools bats pre-commit
     local T
     T="$(make_trigger_repo false)"
     stage_and_run_bats_hook "${T}" tool $'#!/usr/bin/env python3\nprint("hello")\n'
@@ -428,7 +375,7 @@ skip_unless_installed() {
 }
 
 @test "staged shell script with a test directory holding no .bats file exits 0 without running bats" {
-    skip_unless_installed pre-commit
+    require_tools pre-commit
     local T _shim_dir
     T="$(make_repo feature/trigger-no-bats-files)"
     printf '%s\n' "${BATS_TRIGGER_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -460,7 +407,7 @@ skip_unless_installed() {
 # negative one impossible.
 
 @test "run-bats --all-files from a subdirectory runs the suite when a tracked extensionless shell script qualifies" {
-    skip_unless_installed bats
+    require_tools bats
     local T
     T="$(make_repo feature/all-files-qualifies)"
     mkdir -p "${T}/docs"
@@ -476,7 +423,7 @@ skip_unless_installed() {
 # git quotes a non-ASCII path (core.quotePath defaults to true), so the
 # extension match only sees the real name when the list is NUL-separated.
 @test "run-bats --all-files runs the suite when a tracked shell script has a non-ASCII name" {
-    skip_unless_installed bats
+    require_tools bats
     local T
     T="$(make_repo feature/all-files-non-ascii)"
     write_fixture_suite "${T}" false

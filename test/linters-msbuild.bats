@@ -41,9 +41,7 @@ run_msbuild_hook() {
 }
 
 @test ".csproj file with backslash path separator is rejected" {
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pre-commit
     local T
     T="$(make_repo feature/msbuild-backslash-test)"
     printf '%s' "${CHECK_MSBUILD_PATH_SEPARATOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -55,9 +53,7 @@ run_msbuild_hook() {
 }
 
 @test ".csproj file using forward slashes, with a PackagePath root marker (no match) and an excluded comment, passes" {
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pre-commit
     local T
     T="$(make_repo feature/msbuild-forward-slash-test)"
     printf '%s' "${CHECK_MSBUILD_PATH_SEPARATOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -69,9 +65,7 @@ run_msbuild_hook() {
 }
 
 @test ".csproj file with a real violation on the same line as a PackagePath root marker is still rejected" {
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pre-commit
     local T
     T="$(make_repo feature/msbuild-packagepath-violation-test)"
     printf '%s' "${CHECK_MSBUILD_PATH_SEPARATOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -83,9 +77,7 @@ run_msbuild_hook() {
 }
 
 @test ".csproj file with a real violation sharing a line with a trailing comment is still rejected" {
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pre-commit
     local T
     T="$(make_repo feature/msbuild-trailing-comment-test)"
     printf '%s' "${CHECK_MSBUILD_PATH_SEPARATOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -97,9 +89,7 @@ run_msbuild_hook() {
 }
 
 @test ".csproj file with an ordinary mid-path backslash (no leading .. or preceding paren) is rejected" {
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pre-commit
     local T
     T="$(make_repo feature/msbuild-mid-path-test)"
     printf '%s' "${CHECK_MSBUILD_PATH_SEPARATOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -110,9 +100,7 @@ run_msbuild_hook() {
 }
 
 @test ".csproj file with a chain of macro references separated by backslashes is rejected" {
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pre-commit
     local T
     T="$(make_repo feature/msbuild-macro-chain-test)"
     printf '%s' "${CHECK_MSBUILD_PATH_SEPARATOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -124,9 +112,7 @@ run_msbuild_hook() {
 }
 
 @test ".csproj file with a backslash right before a macro reference (no preceding path-segment char) is rejected" {
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pre-commit
     local T
     T="$(make_repo feature/msbuild-backslash-before-macro-test)"
     printf '%s' "${CHECK_MSBUILD_PATH_SEPARATOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -138,9 +124,7 @@ run_msbuild_hook() {
 }
 
 @test ".csproj file with a violation sandwiched between two single-line comments on the same line is still rejected" {
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pre-commit
     local T
     T="$(make_repo feature/msbuild-double-comment-test)"
     printf '%s' "${CHECK_MSBUILD_PATH_SEPARATOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -152,9 +136,7 @@ run_msbuild_hook() {
 }
 
 @test ".csproj file with a backslash path only inside a multi-line comment passes" {
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pre-commit
     local T
     T="$(make_repo feature/msbuild-multiline-comment-test)"
     printf '%s' "${CHECK_MSBUILD_PATH_SEPARATOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -166,9 +148,7 @@ run_msbuild_hook() {
 }
 
 @test ".csproj file with a real violation right after a multi-line comment closes on the same line is still rejected" {
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pre-commit
     local T
     T="$(make_repo feature/msbuild-multiline-comment-close-test)"
     printf '%s' "${CHECK_MSBUILD_PATH_SEPARATOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -180,9 +160,7 @@ run_msbuild_hook() {
 }
 
 @test ".sln file with backslash-separated project paths (the dotnet sln/Visual Studio convention) is not scanned by this hook" {
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pre-commit
     local T
     T="$(make_repo feature/msbuild-sln-excluded-test)"
     printf '%s' "${CHECK_MSBUILD_PATH_SEPARATOR_CONFIG}" > "${T}/.pre-commit-config.yaml"

@@ -86,12 +86,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 # ── check-shebang-scripts-are-executable ─────────────────────────────────────
 
 @test "non-executable file with shebang is rejected by check-shebang-scripts-are-executable" {
-    if ! command -v check-shebang-scripts-are-executable > /dev/null 2>&1; then
-        skip "check-shebang-scripts-are-executable not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-shebang-scripts-are-executable pre-commit
     local T
     T="$(make_repo feature/non-executable-shebang-test)"
     printf '%s' "${CHECK_SHEBANG_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -102,12 +97,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 }
 
 @test "executable file with shebang passes check-shebang-scripts-are-executable" {
-    if ! command -v check-shebang-scripts-are-executable > /dev/null 2>&1; then
-        skip "check-shebang-scripts-are-executable not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-shebang-scripts-are-executable pre-commit
     local T
     T="$(make_repo feature/executable-shebang-test)"
     printf '%s' "${CHECK_SHEBANG_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -121,12 +111,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 # ── check-executables-have-shebangs ──────────────────────────────────────────
 
 @test "executable file without shebang is rejected by check-executables-have-shebangs" {
-    if ! command -v check-executables-have-shebangs > /dev/null 2>&1; then
-        skip "check-executables-have-shebangs not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-executables-have-shebangs pre-commit
     local T
     T="$(make_repo feature/executable-no-shebang-test)"
     printf '%s' "${CHECK_EXECUTABLES_HAVE_SHEBANGS_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -138,12 +123,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 }
 
 @test "executable file with shebang passes check-executables-have-shebangs" {
-    if ! command -v check-executables-have-shebangs > /dev/null 2>&1; then
-        skip "check-executables-have-shebangs not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-executables-have-shebangs pre-commit
     local T
     T="$(make_repo feature/executable-with-shebang-test)"
     printf '%s' "${CHECK_EXECUTABLES_HAVE_SHEBANGS_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -157,12 +137,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 # ── trailing-whitespace ───────────────────────────────────────────────────────
 
 @test "text file with trailing spaces is rejected by trailing-whitespace" {
-    if ! command -v trailing-whitespace-fixer > /dev/null 2>&1; then
-        skip "trailing-whitespace-fixer not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools trailing-whitespace-fixer pre-commit
     local T
     T="$(make_repo feature/broken-trailing-whitespace-test)"
     printf '%s' "${TRAILING_WHITESPACE_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -173,12 +148,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 }
 
 @test "text file with no trailing whitespace passes trailing-whitespace" {
-    if ! command -v trailing-whitespace-fixer > /dev/null 2>&1; then
-        skip "trailing-whitespace-fixer not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools trailing-whitespace-fixer pre-commit
     local T
     T="$(make_repo feature/valid-trailing-whitespace-test)"
     printf '%s' "${TRAILING_WHITESPACE_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -191,12 +161,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 # ── mixed-line-ending ─────────────────────────────────────────────────────────
 
 @test "file with mixed CRLF and LF line endings is rejected by mixed-line-ending" {
-    if ! command -v mixed-line-ending > /dev/null 2>&1; then
-        skip "mixed-line-ending not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools mixed-line-ending pre-commit
     local T
     T="$(make_repo feature/broken-mixed-line-ending-test)"
     printf '%s' "${MIXED_LINE_ENDING_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -207,12 +172,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 }
 
 @test "file with consistent LF-only line endings passes mixed-line-ending" {
-    if ! command -v mixed-line-ending > /dev/null 2>&1; then
-        skip "mixed-line-ending not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools mixed-line-ending pre-commit
     local T
     T="$(make_repo feature/valid-mixed-line-ending-test)"
     printf '%s' "${MIXED_LINE_ENDING_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -225,12 +185,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 # ── check-merge-conflict ──────────────────────────────────────────────────────
 
 @test "text file with merge conflict markers is rejected by check-merge-conflict" {
-    if ! command -v check-merge-conflict > /dev/null 2>&1; then
-        skip "check-merge-conflict not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-merge-conflict pre-commit
     local T
     T="$(make_repo feature/broken-merge-conflict-test)"
     printf '%s' "${CHECK_MERGE_CONFLICT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -241,12 +196,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 }
 
 @test "clean text file passes check-merge-conflict" {
-    if ! command -v check-merge-conflict > /dev/null 2>&1; then
-        skip "check-merge-conflict not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-merge-conflict pre-commit
     local T
     T="$(make_repo feature/valid-merge-conflict-test)"
     printf '%s' "${CHECK_MERGE_CONFLICT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -259,12 +209,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 # ── check-case-conflict ───────────────────────────────────────────────────────
 
 @test "files differing only in case are rejected by check-case-conflict" {
-    if ! command -v check-case-conflict > /dev/null 2>&1; then
-        skip "check-case-conflict not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-case-conflict pre-commit
     local T
     T="$(make_repo feature/broken-case-conflict-test)"
     printf '%s' "${CHECK_CASE_CONFLICT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -276,12 +221,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 }
 
 @test "files with distinct names pass check-case-conflict" {
-    if ! command -v check-case-conflict > /dev/null 2>&1; then
-        skip "check-case-conflict not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-case-conflict pre-commit
     local T
     T="$(make_repo feature/valid-case-conflict-test)"
     printf '%s' "${CHECK_CASE_CONFLICT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -295,12 +235,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 # ── check-added-large-files ───────────────────────────────────────────────────
 
 @test "file exceeding 500 KB size threshold is rejected by check-added-large-files" {
-    if ! command -v check-added-large-files > /dev/null 2>&1; then
-        skip "check-added-large-files not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-added-large-files pre-commit
     local T
     T="$(make_repo feature/large-file-fail-test)"
     printf '%s' "${CHECK_ADDED_LARGE_FILES_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -311,12 +246,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 }
 
 @test "small file well under 500 KB passes check-added-large-files" {
-    if ! command -v check-added-large-files > /dev/null 2>&1; then
-        skip "check-added-large-files not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-added-large-files pre-commit
     local T
     T="$(make_repo feature/large-file-pass-test)"
     printf '%s' "${CHECK_ADDED_LARGE_FILES_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -329,12 +259,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 # ── end-of-file-fixer ─────────────────────────────────────────────────────────
 
 @test "text file missing trailing newline is rejected by end-of-file-fixer" {
-    if ! command -v end-of-file-fixer > /dev/null 2>&1; then
-        skip "end-of-file-fixer not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools end-of-file-fixer pre-commit
     local T
     T="$(make_repo feature/broken-eof-test)"
     printf '%s' "${END_OF_FILE_FIXER_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -345,12 +270,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
 }
 
 @test "text file with trailing newline passes end-of-file-fixer" {
-    if ! command -v end-of-file-fixer > /dev/null 2>&1; then
-        skip "end-of-file-fixer not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools end-of-file-fixer pre-commit
     local T
     T="$(make_repo feature/valid-eof-test)"
     printf '%s' "${END_OF_FILE_FIXER_CONFIG}" > "${T}/.pre-commit-config.yaml"

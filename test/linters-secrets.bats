@@ -30,15 +30,7 @@ TRUFFLEHOG_CONFIG='repos:
 # ── trufflehog ────────────────────────────────────────────────────────────────
 
 @test "staged RSA private key is rejected by trufflehog" {
-    if ! command -v trufflehog > /dev/null 2>&1; then
-        skip "trufflehog not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
-    if ! command -v openssl > /dev/null 2>&1; then
-        skip "openssl not installed"
-    fi
+    require_tools trufflehog pre-commit openssl
     local T
     T="$(make_repo feature/trufflehog-secret-test)"
     # Establish HEAD with an initial commit using an empty pre-commit config.
@@ -57,12 +49,7 @@ TRUFFLEHOG_CONFIG='repos:
 }
 
 @test "staged file with no secrets passes trufflehog" {
-    if ! command -v trufflehog > /dev/null 2>&1; then
-        skip "trufflehog not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools trufflehog pre-commit
     local T
     T="$(make_repo feature/trufflehog-clean-test)"
     # Establish HEAD with an initial commit using an empty pre-commit config.
@@ -81,15 +68,7 @@ TRUFFLEHOG_CONFIG='repos:
 # ── detect-private-key ────────────────────────────────────────────────────────
 
 @test "file containing PEM private key header is rejected by detect-private-key" {
-    if ! command -v detect-private-key > /dev/null 2>&1; then
-        skip "detect-private-key not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
-    if ! command -v openssl > /dev/null 2>&1; then
-        skip "openssl not installed"
-    fi
+    require_tools detect-private-key pre-commit openssl
     local T
     T="$(make_repo feature/detect-private-key-fail-test)"
     printf '%s' "${DETECT_PRIVATE_KEY_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -100,12 +79,7 @@ TRUFFLEHOG_CONFIG='repos:
 }
 
 @test "file with no private key content passes detect-private-key" {
-    if ! command -v detect-private-key > /dev/null 2>&1; then
-        skip "detect-private-key not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools detect-private-key pre-commit
     local T
     T="$(make_repo feature/detect-private-key-pass-test)"
     printf '%s' "${DETECT_PRIVATE_KEY_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -116,15 +90,7 @@ TRUFFLEHOG_CONFIG='repos:
 }
 
 @test "PEM private key under certs/ matching *.local naming is excluded from detect-private-key" {
-    if ! command -v detect-private-key > /dev/null 2>&1; then
-        skip "detect-private-key not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
-    if ! command -v openssl > /dev/null 2>&1; then
-        skip "openssl not installed"
-    fi
+    require_tools detect-private-key pre-commit openssl
     local T
     T="$(make_repo feature/detect-private-key-certs-exclude-test)"
     printf '%s' "${DETECT_PRIVATE_KEY_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -137,15 +103,7 @@ TRUFFLEHOG_CONFIG='repos:
 }
 
 @test "PEM private key under certs/ not matching *.local naming is still rejected by detect-private-key" {
-    if ! command -v detect-private-key > /dev/null 2>&1; then
-        skip "detect-private-key not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
-    if ! command -v openssl > /dev/null 2>&1; then
-        skip "openssl not installed"
-    fi
+    require_tools detect-private-key pre-commit openssl
     local T
     T="$(make_repo feature/detect-private-key-certs-not-excluded-test)"
     printf '%s' "${DETECT_PRIVATE_KEY_CONFIG}" > "${T}/.pre-commit-config.yaml"

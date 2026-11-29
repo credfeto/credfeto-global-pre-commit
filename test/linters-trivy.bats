@@ -30,12 +30,7 @@ TRIVY_CONFIG='repos:
 # ── trivy ────────────────────────────────────────────────────────────────────
 
 @test "package-lock.json with known-vulnerable dependency is rejected" {
-    if ! command -v trivy > /dev/null 2>&1; then
-        skip "trivy not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools trivy pre-commit
     local T
     T="$(make_repo feature/vulnerable-lockfile-test)"
     printf '%s' "${TRIVY_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -74,12 +69,7 @@ EOF
 }
 
 @test "package-lock.json with no third-party dependencies passes trivy" {
-    if ! command -v trivy > /dev/null 2>&1; then
-        skip "trivy not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools trivy pre-commit
     local T
     T="$(make_repo feature/clean-lockfile-test)"
     printf '%s' "${TRIVY_CONFIG}" > "${T}/.pre-commit-config.yaml"
