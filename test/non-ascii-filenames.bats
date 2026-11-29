@@ -169,6 +169,24 @@ write_cfn_template() {
     assert_shim_called cfn-lint "--include-checks I --template stack.yaml" "${status}" "${output}"
 }
 
+# xargs would split my stack.yaml on its space and read the quote in it's.yaml
+# and the backslash in a\b.yaml as its own quoting, so cfn-lint must get each
+# name verbatim.
+@test "hook runs cfn-lint on staged CloudFormation templates whose names contain a quote, a backslash or a space" {
+    local T _shim_dir
+    T="$(make_empty_config_repo feature/non-ascii-cfn)"
+    _shim_dir="$(make_shim cfn-lint)"
+    write_cfn_template "${T}/it's.yaml"
+    write_cfn_template "${T}/a\\b.yaml"
+    write_cfn_template "${T}/my stack.yaml"
+    # --literal-pathspecs: a backslash in a pathspec is otherwise a glob escape.
+    git -C "${T}" --literal-pathspecs add -- "it's.yaml" 'a\b.yaml' 'my stack.yaml'
+    run_isolated "${T}" "${_shim_dir}:${TEST_PATH}" sh "${HOOK}"
+    assert_shim_called cfn-lint "--include-checks I --template it's.yaml" "${status}" "${output}"
+    assert_shim_called cfn-lint '--include-checks I --template a\b.yaml' "${status}" "${output}"
+    assert_shim_called cfn-lint "--include-checks I --template my stack.yaml" "${status}" "${output}"
+}
+
 # ── src/scripts/lib/mode-arg.sh git_target_files ─────────────────────────────
 
 # run_git_target_files <repo> <mode> <pattern>
