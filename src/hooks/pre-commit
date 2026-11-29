@@ -600,6 +600,11 @@ if [ "$MODE" = "commit" ]; then
     timed_step check-merge-commits sh "$SCRIPTS_DIR/check-merge-commits" || die "merge commit detected"
 fi
 
+# Runs before every check that reads file contents or hands names to a tool.
+info "Checking for non-ASCII file names..."
+# shellcheck disable=SC2086  # MODE_ARG is a single flag or empty; word-splitting is intentional.
+sh "$SCRIPTS_DIR/check-ascii-filenames" $MODE_ARG || die "file names must be ASCII only"
+
 info "Checking for ignored files..."
 timed_step check-ignored-files sh "$SCRIPTS_DIR/check-ignored-files" || die "ignored files found in tracking"
 

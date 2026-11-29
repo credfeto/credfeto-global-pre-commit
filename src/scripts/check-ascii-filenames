@@ -1,0 +1,48 @@
+#!/bin/sh
+# Fails if any staged (or, with --all-files, tracked) file has a name holding
+# a byte outside ASCII. Filenames must be ASCII only.
+#
+# Usage: check-ascii-filenames [--all-files]
+#
+# Staged deletions are not checked: removing a non-ASCII name is the fix.
+
+die() {
+    printf '\n\033[31m\342\234\227\033[0m %s\n' "$*" >&2
+    exit 1
+}
+
+# In the C locale every byte is one character, so a bracket expression
+# matches single bytes, and [:print:] plus [:cntrl:] together cover exactly
+# 0x00-0x7F: whatever is left is a non-ASCII byte.
+LC_ALL=C
+export LC_ALL
+
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+# shellcheck source=src/scripts/lib/mode-arg.sh
+. "$SCRIPT_DIR/lib/mode-arg.sh"
+parse_all_files_mode_arg "$1"
+
+# git_target_files reads git's list NUL-separated, so each name is the real
+# one rather than the C-quoted form ("f\303\263o.txt") line-separated git
+# output gives a non-ASCII name. A name containing a newline is checked and
+# reported as two lines; such names are not supported.
+TARGET_FILE=$(mktemp "${TMPDIR:-/tmp}/check-ascii-filenames.XXXXXXXXXX") || die "mktemp failed"
+trap 'rm -f "$TARGET_FILE"' EXIT
+
+git_target_files '' > "$TARGET_FILE" || die "cannot list files"
+
+NON_ASCII=$(grep '[^[:print:][:cntrl:]]' "$TARGET_FILE")
+STATUS=$?
+
+# grep exits 1 when no name matched; that's a pass
+if [ $STATUS -eq 1 ]; then
+    exit 0
+fi
+
+if [ $STATUS -ne 0 ]; then
+    die "grep failed"
+fi
+
+printf '\n\033[31m\342\234\227\033[0m %s\n' "File names must be ASCII only; rename these files:" >&2
+printf '%s\n' "$NON_ASCII" | sed 's/^/  /' | sort -u >&2
+exit 1
