@@ -287,13 +287,13 @@ write_script() {
 }
 
 # write_sourcing_script <repo> <line>...
-# Writes src/scripts/user-tool.sh, a script no test names, whose body is
-# <line>..., so a test can make it source src/scripts/lib/util-lib.sh in a
-# given form.
+# Writes src/scripts/delta, the script test/delta.bats is named after, whose
+# body is <line>..., so a test can make it source src/scripts/lib/util-lib.sh
+# in a given form and see marker-delta run when that form is recognised.
 write_sourcing_script() {
     local _repo="$1"
     shift
-    write_script "${_repo}" src/scripts/user-tool.sh "$@"
+    write_script "${_repo}" src/scripts/delta "$@"
 }
 
 @test "run-bats with a library no other file sources narrows to its tests" {
@@ -343,50 +343,56 @@ write_sourcing_script() {
     assert_ran_only "${status}" "${output}" marker-alpha
 }
 
-@test "run-bats with a script named by a test helper runs the full suite" {
+@test "run-bats with a script named by a test helper narrows to the script's own tests" {
     printf 'helper() { sh src/scripts/alpha-tool.sh; }\n' > "${T}/test/test_helper.bash"
     run_affected "${T}" src/scripts/alpha-tool.sh
-    assert_ran_full_suite "${status}" "${output}"
+    assert_ran_only "${status}" "${output}" marker-alpha
 }
 
-@test "run-bats with a script named by src/.pre-commit-config.yaml runs the full suite" {
+@test "run-bats with a script named by src/.pre-commit-config.yaml narrows to the script's own tests" {
     printf 'repos:\n  - hooks:\n      - entry: alpha-tool.sh\n' > "${T}/src/.pre-commit-config.yaml"
     run_affected "${T}" src/scripts/alpha-tool.sh
-    assert_ran_full_suite "${status}" "${output}"
+    assert_ran_only "${status}" "${output}" marker-alpha
 }
 
-@test "run-bats with a script named by a script with no tests runs the full suite" {
+@test "run-bats with a script named by a script with no tests narrows to the script's own tests" {
     write_script "${T}" src/scripts/user-tool.sh 'sh ./alpha-tool.sh'
     run_affected "${T}" src/scripts/alpha-tool.sh
-    assert_ran_full_suite "${status}" "${output}"
+    assert_ran_only "${status}" "${output}" marker-alpha
 }
 
-@test "run-bats with a library another script sources with . runs the full suite" {
+@test "run-bats does not add the tests that mention a script naming a changed script" {
+    write_script "${T}" src/scripts/shared-tool.sh 'sh ./alpha-tool.sh'
+    run_affected "${T}" src/scripts/alpha-tool.sh
+    assert_ran_only "${status}" "${output}" marker-alpha
+}
+
+@test "run-bats with a library another script sources with . adds that script's tests" {
     # shellcheck disable=SC2016 # literal script text, written to the fixture unexpanded
     write_sourcing_script "${T}" 'SCRIPT_DIR=$(dirname "$0")' '. "$SCRIPT_DIR/lib/util-lib.sh"'
     run_affected "${T}" src/scripts/lib/util-lib.sh
-    assert_ran_full_suite "${status}" "${output}"
+    assert_ran_only "${status}" "${output}" marker-util marker-delta
 }
 
-@test "run-bats with a library another script sources with source runs the full suite" {
+@test "run-bats with a library another script sources with source adds that script's tests" {
     # shellcheck disable=SC2016 # literal script text, written to the fixture unexpanded
     write_sourcing_script "${T}" '[ -n "$1" ] && source "$(dirname "$0")/lib/util-lib.sh"'
     run_affected "${T}" src/scripts/lib/util-lib.sh
-    assert_ran_full_suite "${status}" "${output}"
+    assert_ran_only "${status}" "${output}" marker-util marker-delta
 }
 
-@test "run-bats with a library named only by a shellcheck source directive runs the full suite" {
+@test "run-bats with a library named only by a shellcheck source directive adds that script's tests" {
     # shellcheck disable=SC2016 # literal script text, written to the fixture unexpanded
     write_sourcing_script "${T}" '# shellcheck source=src/scripts/lib/util-lib.sh' '. "$LIB"'
     run_affected "${T}" src/scripts/lib/util-lib.sh
-    assert_ran_full_suite "${status}" "${output}"
+    assert_ran_only "${status}" "${output}" marker-util marker-delta
 }
 
-@test "run-bats with a library sourced by a committed script runs the full suite" {
+@test "run-bats with a library sourced by a committed script adds that script's tests" {
     write_sourcing_script "${T}" '. ./lib/util-lib.sh'
     commit_without_hooks "${T}" . > /dev/null
     run_affected "${T}" src/scripts/lib/util-lib.sh
-    assert_ran_full_suite "${status}" "${output}"
+    assert_ran_only "${status}" "${output}" marker-util marker-delta
 }
 
 @test "run-bats does not treat a library as sourced when a source line names a longer file ending in its name" {
