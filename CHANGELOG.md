@@ -208,7 +208,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - run-bats on commit runs only bats tests affected by staged files; RUN_BATS_FULL=1 runs all (#276)
 - test/linters.bats split into per-area test/linters-*.bats files for bats --jobs (#262)
 - Pre-commit runs dotnet format and cscleanup in the build/test step, restoring once not twice (#302)
-- TBD - to be finalized after review
+- run-bats on commit runs only a changed script's own test file, speeding one-script commits (#319)
 
 ### Deprecated
 ### Removed
