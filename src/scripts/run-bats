@@ -3,7 +3,8 @@
 # affect. Usage:
 #   run-bats <file>...     run the tests affected by the qualifying files
 #                          (see _bats_file_qualifies, _bats_map_files,
-#                          _bats_naming_files, _bats_add_aliases and
+#                          _bats_naming_files, _bats_map_naming_files,
+#                          _bats_add_aliases and
 #                          _bats_deletion_qualifies)
 #   run-bats --all-files   run the whole suite if any tracked file qualifies
 #   run-bats               run the whole suite unconditionally (for callers
@@ -323,15 +324,35 @@ _bats_map_direct() {
     done
 }
 
+# Adds test/<stem>.bats, when it exists, for each repo-relative naming file
+# $@ outside test/ (a test/ .bats naming file already matched the basename
+# search in _bats_map_direct). Every other naming file adds nothing, never the
+# whole suite, and a naming file's basename is not searched for: a hook or
+# installer that runs every script is named, or run through the test helper,
+# by nearly every test, so following it would run nearly the whole suite for
+# any one-script change. The whole suite in CI still covers them.
+_bats_map_naming_files() {
+    local rel stem
+    for rel in "$@"; do
+        case "$rel" in
+            test/* | *.bats | src/.pre-commit-config.yaml) continue ;;
+        esac
+        stem=${rel##*/}
+        stem=${stem%.*}
+        [ -n "$stem" ] && [ -f "$REPO_ROOT/test/$stem.bats" ] && _bats_targets["$REPO_ROOT/test/$stem.bats"]=1
+    done
+    return 0
+}
+
 # Adds the bats files affected by the qualifying files $@ to _bats_targets:
-# their own tests (_bats_map_direct), plus, one level up, the tests of every
-# qualifying file that names one of them outside test/ (_bats_naming_files),
-# since those run or source it and their tests reach it through them.
-# Returns 1 when a file or one of those naming files cannot be narrowed down,
-# so the whole suite must run.
+# their own tests (_bats_map_direct), plus, one level up, the own tests of
+# every qualifying file that names one of them (_bats_naming_files,
+# _bats_map_naming_files), since those run or source it. Returns 1 when a
+# passed file cannot be narrowed down, so the whole suite must run; a naming
+# file never makes it run.
 _bats_map_files() {
     local file namer
-    local -a rels=() bases=()
+    local -a rels=() bases=() namers=()
     local -A mapped=()
     for file in "$@"; do
         _bats_repo_relative "$file" || return 1
@@ -350,10 +371,11 @@ _bats_map_files() {
             [ -z "${mapped["$namer"]:-}" ] || continue
             _bats_file_qualifies "$namer" || continue
             mapped["$namer"]=1
-            rels+=("$namer")
+            namers+=("$namer")
         done < <(_bats_naming_files "${bases[@]}")
     fi
-    _bats_map_direct "${rels[@]}"
+    _bats_map_direct "${rels[@]}" || return 1
+    _bats_map_naming_files "${namers[@]}"
 }
 
 # Appends to _bats_candidates every symlink in the repository (tracked, or
