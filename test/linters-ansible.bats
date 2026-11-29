@@ -19,12 +19,7 @@ _ansible_env_ok() {
 }
 
 @test "broken Ansible playbook (yaml[truthy] violation) is rejected" {
-    if ! command -v ansible-lint > /dev/null 2>&1; then
-        skip "ansible-lint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools ansible-lint pre-commit
     if ! _ansible_env_ok; then
         skip "ansible-lint environment broken (version mismatch)"
     fi
@@ -38,12 +33,7 @@ _ansible_env_ok() {
 }
 
 @test "valid Ansible playbook passes" {
-    if ! command -v ansible-lint > /dev/null 2>&1; then
-        skip "ansible-lint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools ansible-lint pre-commit
     if ! _ansible_env_ok; then
         skip "ansible-lint environment broken (version mismatch)"
     fi

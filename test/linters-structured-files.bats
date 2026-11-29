@@ -91,12 +91,7 @@ CHECK_TOML_CONFIG='repos:
 # ── dotenv-linter ─────────────────────────────────────────────────────────────
 
 @test "broken .env.example (duplicate key) is rejected" {
-    if ! command -v dotenv-linter > /dev/null 2>&1; then
-        skip "dotenv-linter not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools dotenv-linter pre-commit
     local T
     T="$(make_repo feature/broken-env-test)"
     printf '%s' "${DOTENV_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -107,12 +102,7 @@ CHECK_TOML_CONFIG='repos:
 }
 
 @test "valid .env.example passes" {
-    if ! command -v dotenv-linter > /dev/null 2>&1; then
-        skip "dotenv-linter not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools dotenv-linter pre-commit
     local T
     T="$(make_repo feature/valid-env-test)"
     printf '%s' "${DOTENV_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -125,12 +115,7 @@ CHECK_TOML_CONFIG='repos:
 # ── xmllint ───────────────────────────────────────────────────────────────────
 
 @test "malformed XML (unclosed tag) is rejected" {
-    if ! command -v xmllint > /dev/null 2>&1; then
-        skip "xmllint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools xmllint pre-commit
     local T
     T="$(make_repo feature/broken-xml-test)"
     printf '%s' "${XMLLINT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -141,12 +126,7 @@ CHECK_TOML_CONFIG='repos:
 }
 
 @test "well-formed XML passes" {
-    if ! command -v xmllint > /dev/null 2>&1; then
-        skip "xmllint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools xmllint pre-commit
     local T
     T="$(make_repo feature/valid-xml-test)"
     printf '%s' "${XMLLINT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -159,12 +139,7 @@ CHECK_TOML_CONFIG='repos:
 # ── markdownlint ──────────────────────────────────────────────────────────────
 
 @test "Markdown file with bare URL (MD034) is rejected" {
-    if ! command -v markdownlint > /dev/null 2>&1; then
-        skip "markdownlint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools markdownlint pre-commit
     local T
     T="$(make_repo feature/broken-markdown-test)"
     printf '%s' "${MARKDOWNLINT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -175,12 +150,7 @@ CHECK_TOML_CONFIG='repos:
 }
 
 @test "valid Markdown file passes markdownlint" {
-    if ! command -v markdownlint > /dev/null 2>&1; then
-        skip "markdownlint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools markdownlint pre-commit
     local T
     T="$(make_repo feature/valid-markdown-test)"
     printf '%s' "${MARKDOWNLINT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -193,12 +163,7 @@ CHECK_TOML_CONFIG='repos:
 # ── check-yaml ───────────────────────────────────────────────────────────────
 
 @test "YAML file with syntax error (unclosed bracket) is rejected by check-yaml" {
-    if ! command -v check-yaml > /dev/null 2>&1; then
-        skip "check-yaml not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-yaml pre-commit
     local T
     T="$(make_repo feature/broken-yaml-check-yaml-test)"
     printf '%s' "${CHECK_YAML_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -209,12 +174,7 @@ CHECK_TOML_CONFIG='repos:
 }
 
 @test "syntactically valid YAML passes check-yaml" {
-    if ! command -v check-yaml > /dev/null 2>&1; then
-        skip "check-yaml not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-yaml pre-commit
     local T
     T="$(make_repo feature/valid-yaml-check-yaml-test)"
     printf '%s' "${CHECK_YAML_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -227,12 +187,7 @@ CHECK_TOML_CONFIG='repos:
 # ── yamllint ──────────────────────────────────────────────────────────────────
 
 @test "YAML file with trailing spaces is rejected by yamllint" {
-    if ! command -v yamllint > /dev/null 2>&1; then
-        skip "yamllint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools yamllint pre-commit
     local T
     T="$(make_repo feature/broken-yaml-yamllint-test)"
     printf '%s' "${YAMLLINT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -243,12 +198,7 @@ CHECK_TOML_CONFIG='repos:
 }
 
 @test "style-compliant YAML passes yamllint" {
-    if ! command -v yamllint > /dev/null 2>&1; then
-        skip "yamllint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools yamllint pre-commit
     local T
     T="$(make_repo feature/valid-yaml-yamllint-test)"
     printf '%s' "${YAMLLINT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -261,12 +211,7 @@ CHECK_TOML_CONFIG='repos:
 # ── check-xml ─────────────────────────────────────────────────────────────────
 
 @test "malformed XML (unclosed tag) is rejected by check-xml" {
-    if ! command -v check-xml > /dev/null 2>&1; then
-        skip "check-xml not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-xml pre-commit
     local T
     T="$(make_repo feature/broken-xml-check-xml-test)"
     printf '%s' "${CHECK_XML_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -277,12 +222,7 @@ CHECK_TOML_CONFIG='repos:
 }
 
 @test "well-formed XML passes check-xml" {
-    if ! command -v check-xml > /dev/null 2>&1; then
-        skip "check-xml not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-xml pre-commit
     local T
     T="$(make_repo feature/valid-xml-check-xml-test)"
     printf '%s' "${CHECK_XML_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -295,12 +235,7 @@ CHECK_TOML_CONFIG='repos:
 # ── check-json ────────────────────────────────────────────────────────────────
 
 @test "JSON file with trailing comma is rejected by check-json" {
-    if ! command -v check-json > /dev/null 2>&1; then
-        skip "check-json not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-json pre-commit
     local T
     T="$(make_repo feature/broken-json-check-json-test)"
     printf '%s' "${CHECK_JSON_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -311,12 +246,7 @@ CHECK_TOML_CONFIG='repos:
 }
 
 @test "syntactically valid JSON passes check-json" {
-    if ! command -v check-json > /dev/null 2>&1; then
-        skip "check-json not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-json pre-commit
     local T
     T="$(make_repo feature/valid-json-check-json-test)"
     printf '%s' "${CHECK_JSON_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -329,12 +259,7 @@ CHECK_TOML_CONFIG='repos:
 # ── check-toml ────────────────────────────────────────────────────────────────
 
 @test "TOML file with invalid syntax (unclosed string) is rejected by check-toml" {
-    if ! command -v check-toml > /dev/null 2>&1; then
-        skip "check-toml not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-toml pre-commit
     local T
     T="$(make_repo feature/broken-toml-check-toml-test)"
     printf '%s' "${CHECK_TOML_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -345,12 +270,7 @@ CHECK_TOML_CONFIG='repos:
 }
 
 @test "syntactically valid TOML passes check-toml" {
-    if ! command -v check-toml > /dev/null 2>&1; then
-        skip "check-toml not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools check-toml pre-commit
     local T
     T="$(make_repo feature/valid-toml-check-toml-test)"
     printf '%s' "${CHECK_TOML_CONFIG}" > "${T}/.pre-commit-config.yaml"

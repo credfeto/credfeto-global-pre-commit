@@ -29,12 +29,7 @@ COMPOSITE_ACTION_LINT_CONFIG='repos:
 # ── actionlint ────────────────────────────────────────────────────────────────
 
 @test "broken GitHub Actions workflow (undefined step output) is rejected" {
-    if ! command -v actionlint > /dev/null 2>&1; then
-        skip "actionlint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools actionlint pre-commit
     local T
     T="$(make_repo feature/broken-workflow-test)"
     printf '%s' "${ACTIONLINT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -46,12 +41,7 @@ COMPOSITE_ACTION_LINT_CONFIG='repos:
 }
 
 @test "valid GitHub Actions workflow passes" {
-    if ! command -v actionlint > /dev/null 2>&1; then
-        skip "actionlint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools actionlint pre-commit
     local T
     T="$(make_repo feature/valid-workflow-test)"
     printf '%s' "${ACTIONLINT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -67,12 +57,7 @@ COMPOSITE_ACTION_LINT_CONFIG='repos:
     # a single process over all matched files instead of sharding them across
     # concurrent processes. This confirms that serialising does not mask a
     # real finding when multiple workflow files are checked together.
-    if ! command -v actionlint > /dev/null 2>&1; then
-        skip "actionlint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools actionlint pre-commit
     local T
     T="$(make_repo feature/serial-multi-workflow-test)"
     printf '%s' "${ACTIONLINT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -88,12 +73,7 @@ COMPOSITE_ACTION_LINT_CONFIG='repos:
 # ── composite-action-lint ─────────────────────────────────────────────────────
 
 @test "broken composite action (run step missing shell) is rejected" {
-    if ! command -v composite-action-lint > /dev/null 2>&1; then
-        skip "composite-action-lint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools composite-action-lint pre-commit
     local T
     T="$(make_repo feature/broken-composite-action-test)"
     printf '%s' "${COMPOSITE_ACTION_LINT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -105,12 +85,7 @@ COMPOSITE_ACTION_LINT_CONFIG='repos:
 }
 
 @test "valid composite action (shell specified) passes" {
-    if ! command -v composite-action-lint > /dev/null 2>&1; then
-        skip "composite-action-lint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools composite-action-lint pre-commit
     local T
     T="$(make_repo feature/valid-composite-action-test)"
     printf '%s' "${COMPOSITE_ACTION_LINT_CONFIG}" > "${T}/.pre-commit-config.yaml"

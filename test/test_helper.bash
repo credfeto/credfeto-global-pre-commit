@@ -186,6 +186,15 @@ fail_test() {
     return 1
 }
 
+# require_tools <tool>...
+# Skips the current test, naming the first <tool> not found on PATH.
+require_tools() {
+    local _tool
+    for _tool in "$@"; do
+        command -v "${_tool}" > /dev/null 2>&1 || skip "${_tool} not installed"
+    done
+}
+
 # link_host_tool <tool> <dir>
 # Symlinks the host's <tool> into <dir>, so a test PATH limited to fakes can
 # still run it. Fails naming the tool when the host has none, rather than

@@ -206,9 +206,7 @@ run_with_stub() {
 # The production hook config, run through the real pre-commit hook: a file
 # that blows the memory cap fails the commit with the cap message.
 @test "pre-commit shellcheck hook fails a commit whose file hits the memory cap" {
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pre-commit
     local T
     T="$(make_repo feature/shellcheck-cap-test)"
     printf '%s' 'repos:
@@ -229,9 +227,7 @@ run_with_stub() {
 }
 
 @test "actionlint's embedded shellcheck runs under the cap through run-shellcheck" {
-    if ! command -v actionlint > /dev/null 2>&1; then
-        skip "actionlint not installed"
-    fi
+    require_tools actionlint
     mkdir -p .github/workflows
     printf 'name: Huge\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo SIMULATE_OOM\n' > .github/workflows/huge.yml
     run_with_stub actionlint "-shellcheck=${RUN_SHELLCHECK}" .github/workflows/huge.yml
@@ -240,9 +236,7 @@ run_with_stub() {
 }
 
 @test "run-shellcheck with the real shellcheck rejects a finding and passes a clean script" {
-    if ! command -v shellcheck > /dev/null 2>&1; then
-        skip "shellcheck not installed"
-    fi
+    require_tools shellcheck
     # shellcheck disable=SC2016
     printf '#!/bin/sh\necho $1\n' > bad.sh
     # shellcheck disable=SC2016

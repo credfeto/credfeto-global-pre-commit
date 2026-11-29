@@ -29,12 +29,7 @@ CHECK_COMPOSE_VOLUMES_CONFIG='repos:
 # ── hadolint ──────────────────────────────────────────────────────────────────
 
 @test "Dockerfile with ADD instruction (DL3020) is rejected" {
-    if ! command -v hadolint > /dev/null 2>&1; then
-        skip "hadolint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools hadolint pre-commit
     local T
     T="$(make_repo feature/broken-dockerfile-test)"
     printf '%s' "${HADOLINT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -48,12 +43,7 @@ CHECK_COMPOSE_VOLUMES_CONFIG='repos:
 }
 
 @test "Dockerfile with COPY instruction passes hadolint" {
-    if ! command -v hadolint > /dev/null 2>&1; then
-        skip "hadolint not installed"
-    fi
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools hadolint pre-commit
     local T
     T="$(make_repo feature/clean-dockerfile-test)"
     printf '%s' "${HADOLINT_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -69,9 +59,7 @@ CHECK_COMPOSE_VOLUMES_CONFIG='repos:
 # ── check-compose-volumes ────────────────────────────────────────────────────
 
 @test "docker-compose.yml with :r volume mode typo is rejected" {
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pre-commit
     local T
     T="$(make_repo feature/compose-volume-typo-test)"
     printf '%s' "${CHECK_COMPOSE_VOLUMES_CONFIG}" > "${T}/.pre-commit-config.yaml"
@@ -82,9 +70,7 @@ CHECK_COMPOSE_VOLUMES_CONFIG='repos:
 }
 
 @test "docker-compose.yml with :ro volume mode passes" {
-    if ! command -v pre-commit > /dev/null 2>&1; then
-        skip "pre-commit not installed"
-    fi
+    require_tools pre-commit
     local T
     T="$(make_repo feature/compose-volume-ok-test)"
     printf '%s' "${CHECK_COMPOSE_VOLUMES_CONFIG}" > "${T}/.pre-commit-config.yaml"

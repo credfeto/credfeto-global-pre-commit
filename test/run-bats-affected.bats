@@ -83,7 +83,7 @@ run_affected() {
 
 # T is the fixture repo from make_affected_repo, rebuilt for every test.
 setup() {
-    command -v bats > /dev/null 2>&1 || skip "bats not installed"
+    require_tools bats
     T="$(make_affected_repo)"
 }
 

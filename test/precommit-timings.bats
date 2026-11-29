@@ -444,7 +444,7 @@ trailer_of() {
 }
 
 @test "a commit through the hooks gets one trailer timing every step and pre-commit hook" {
-    command -v pre-commit > /dev/null 2>&1 || skip "pre-commit not installed"
+    require_tools pre-commit
     local T
     T="$(make_timed_repo)"
 
@@ -463,7 +463,7 @@ trailer_of() {
 }
 
 @test "amending a commit through the hooks replaces its trailer" {
-    command -v pre-commit > /dev/null 2>&1 || skip "pre-commit not installed"
+    require_tools pre-commit
     local T
     T="$(make_timed_repo)"
     commit_in "${T}" -m "Add file"
@@ -499,7 +499,7 @@ trailer_of() {
 }
 
 @test "a commit with an empty message still aborts" {
-    command -v pre-commit > /dev/null 2>&1 || skip "pre-commit not installed"
+    require_tools pre-commit
     local T
     T="$(make_timed_repo)"
 
@@ -511,7 +511,7 @@ trailer_of() {
 }
 
 @test "the hook writes no timings file in --all-files mode" {
-    command -v pre-commit > /dev/null 2>&1 || skip "pre-commit not installed"
+    require_tools pre-commit
     local T
     T="$(make_timed_repo)"
     commit_without_hooks "${T}" .
