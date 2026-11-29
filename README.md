@@ -235,6 +235,7 @@ git config --global core.hooksPath
 | --- | --- | --- |
 | No commits in reference clones | `scripts/check-reference-repo` | Blocks a commit when the repository's top level, with symlinks resolved, is the reference root or beneath it (see [What is always blocked](#what-is-always-blocked)). Skipped in `--all-files` mode |
 | No merge commits | `scripts/check-merge-commits` | Blocks if `MERGE_HEAD` is present (rebase instead of merge) |
+| ASCII-only file names | `scripts/check-ascii-filenames` | Fails, naming each one, if a staged file (every tracked file in `--all-files` mode) has a name holding a non-ASCII byte. Staged deletions are not checked |
 | No ignored files tracked | `scripts/check-ignored-files` | Fails if a tracked file is matched by `.gitignore` rules |
 | No `src/FunFair.props` outside funfair-tech | `scripts/check-funfair-props` | When the `origin` remote's owner is not `funfair-tech` (case-insensitive; skipped when there is no `origin`), `git rm`s a tracked `src/FunFair.props` (staging the removal) or deletes an untracked one, then fails so the commit can be re-run with the removal included. Under `git commit -a`, `-i` or `<paths>`, git discards index changes made by a failing hook, so the file is only deleted and the message gives the `git rm` command to stage it. Also runs in `--all-files` mode |
 | Secret scanning | `scripts/check-secrets` | Runs `trufflehog --only-verified`; **skipped if not installed** |
@@ -687,6 +688,7 @@ system package manager rather than `pre-commit autoupdate`.
 | `scripts/check-benchmark-project-names` | Local addition, fails when a project containing BenchmarkDotNet benchmarks is not named `<Name>.Benchmark.Tests` or does not use that namespace (no `dotnet` required) |
 | `scripts/latest-target-framework` | Local addition, prints a multi-targeted `.csproj`'s latest target framework moniker so `buildtest`'s benchmark test step can restrict itself to it (older frameworks are assumed to work); prints nothing for a single-targeted project (no `dotnet` required) |
 | `scripts/buildcheck` | Vendored from [credfeto/scripts: buildcheck](https://github.com/credfeto/scripts/blob/main/development/buildcheck) |
+| `scripts/check-ascii-filenames` | Local addition, fails when a staged (or, with `--all-files`, tracked) file name is not ASCII only |
 | `scripts/check-ignored-files` | Port of [check-no-ignored-files](https://github.com/funfair-tech/funfair-server-template/blob/main/.github/actions/check-no-ignored-files/action.yml) |
 | `scripts/check-funfair-props` | Local addition, removes `src/FunFair.props` from repositories whose `origin` remote is not owned by `funfair-tech` |
 | `scripts/check-reference-repo` | Local addition, fails when the repository is a read-only reference clone under `$REFERENCE_REPO_ROOT` (default `$HOME/work/reference`); run by both `pre-commit` and `pre-push` |

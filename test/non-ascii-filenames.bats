@@ -5,6 +5,9 @@
 # quotes included), so an extension or basename match against that output
 # silently misses the file. These tests stage or track a file with an
 # accented name and check that each file-list consumer still picks it up.
+# The whole-hook tests use an ASCII name holding a double quote instead,
+# which git C-quotes the same way: the hook rejects a staged or tracked
+# non-ASCII name before its category checks run (see ascii-filenames.bats).
 
 load test_helper
 
@@ -59,22 +62,22 @@ assert_shim_called() {
 
 # ── src/hooks/pre-commit category detection ──────────────────────────────────
 
-@test "hook detects a staged JS file with a non-ASCII name and runs npm test" {
+@test "hook detects a staged JS file with a C-quoted name and runs npm test" {
     local T _shim_dir
     T="$(make_npm_repo)"
     _shim_dir="$(make_shim npm)"
-    printf 'console.log("hello");\n' > "${T}/tést.js"
-    git -C "${T}" add -- tést.js
+    printf 'console.log("hello");\n' > "${T}/te\"st.js"
+    git -C "${T}" add -- 'te"st.js'
     run_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${BATS_TEST_TMPDIR}/xdg-cache"
     assert_shim_called npm test "${status}" "${output}"
 }
 
-@test "hook --all-files detects a tracked JS file with a non-ASCII name and runs npm test" {
+@test "hook --all-files detects a tracked JS file with a C-quoted name and runs npm test" {
     local T _shim_dir
     T="$(make_npm_repo)"
     _shim_dir="$(make_shim npm)"
-    printf 'console.log("hello");\n' > "${T}/tést.js"
-    commit_without_hooks "${T}" tést.js > /dev/null
+    printf 'console.log("hello");\n' > "${T}/te\"st.js"
+    commit_without_hooks "${T}" 'te"st.js' > /dev/null
     run_isolated "${T}" "${_shim_dir}:${TEST_PATH}" sh "${HOOK}" --all-files
     assert_shim_called npm test "${status}" "${output}"
 }
@@ -107,7 +110,7 @@ assert_shim_called() {
     [[ "${output}" == *"dócs/.editorconfig"* ]]
 }
 
-@test "hook re-stages a sqlfluff fix to a SQL file with a non-ASCII name" {
+@test "hook re-stages a sqlfluff fix to a SQL file with a C-quoted name" {
     local T _shim_dir _dotnet_dir _path
     # Without dotnet on PATH the hook skips tsqllint and only runs sqlfluff,
     # which the shim below stands in for. dotnet's directory can only be
@@ -120,22 +123,22 @@ assert_shim_called() {
     T="$(make_repo feature/non-ascii-sqlfluff)"
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf 'SELECT 1;\n' > "${T}/plain.sql"
-    printf 'SELECT 2;\n' > "${T}/qüery.sql"
+    printf 'SELECT 2;\n' > "${T}/qu\"ery.sql"
     commit_without_hooks "${T}" . > /dev/null
-    # The ASCII-named plain.sql makes the hook detect a SQL change either way,
-    # so this test covers only the re-staging of what sqlfluff fix changed.
+    # The plainly-named plain.sql makes the hook detect a SQL change either
+    # way, so this test covers only the re-staging of what sqlfluff fix changed.
     printf 'SELECT 10;\n' > "${T}/plain.sql"
-    printf 'SELECT 20;\n' > "${T}/qüery.sql"
-    git -C "${T}" add -- plain.sql qüery.sql
+    printf 'SELECT 20;\n' > "${T}/qu\"ery.sql"
+    git -C "${T}" add -- plain.sql 'qu"ery.sql'
     _shim_dir="$(make_shim sqlfluff '*.sql')"
 
     run_hook_env "${T}" "${_shim_dir}:${_path}" "${BATS_TEST_TMPDIR}/xdg-cache"
 
-    assert_shim_called sqlfluff "fix -- plain.sql qüery.sql" "${status}" "${output}"
+    assert_shim_called sqlfluff 'fix -- plain.sql qu"ery.sql' "${status}" "${output}"
     # Every fixed file was re-staged: nothing is left unstaged, and the
-    # staged content of the non-ASCII file carries the fixer's change.
+    # staged content of the C-quoted file carries the fixer's change.
     [ -z "$(git -C "${T}" diff --name-only)" ]
-    [ "$(git -C "${T}" show ":qüery.sql")" = "$(printf 'SELECT 20;\n-- fixed')" ]
+    [ "$(git -C "${T}" show ':qu"ery.sql')" = "$(printf 'SELECT 20;\n-- fixed')" ]
 }
 
 # write_cfn_template <path>
@@ -145,14 +148,14 @@ write_cfn_template() {
     printf 'AWSTemplateFormatVersion: "2010-09-09"\nResources: {}\n' > "$1"
 }
 
-@test "hook runs cfn-lint on a staged CloudFormation template with a non-ASCII name" {
+@test "hook runs cfn-lint on a staged CloudFormation template with a C-quoted name" {
     local T _shim_dir
     T="$(make_empty_config_repo feature/non-ascii-cfn)"
     _shim_dir="$(make_shim cfn-lint)"
-    write_cfn_template "${T}/stöck.yaml"
-    git -C "${T}" add -- stöck.yaml
+    write_cfn_template "${T}/st\"ock.yaml"
+    git -C "${T}" add -- 'st"ock.yaml'
     run_isolated "${T}" "${_shim_dir}:${TEST_PATH}" sh "${HOOK}"
-    assert_shim_called cfn-lint "--include-checks I --template stöck.yaml" "${status}" "${output}"
+    assert_shim_called cfn-lint '--include-checks I --template st"ock.yaml' "${status}" "${output}"
 }
 
 # As for npm above: dash's echo would read the \c in a\c.txt as "stop output"
