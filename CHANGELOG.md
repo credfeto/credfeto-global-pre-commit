@@ -169,6 +169,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Removed em dashes from scripts, tests and docs and added a check rejecting them - #252
 - Shellcheck now runs under a memory and time cap, one process per file (#322)
 - pre-commit: cfn-lint checks templates with quotes, backslashes or spaces in their names (#251)
+- install-deps-debian runs locale-gen under umask 022 so the locale archive stays readable (#269)
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)

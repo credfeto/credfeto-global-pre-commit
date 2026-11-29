@@ -18,10 +18,12 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 detect_arch
 
 # ── Locale ────────────────────────────────────────────────────────────────────
+# sudo keeps the caller's umask and Debian's locale-gen does not reset it, so
+# it runs under an explicit umask 022 to keep the locale archive world-readable.
 info "locale"
 for loc in en_GB.UTF-8 en_US.UTF-8; do
     locale -a 2>/dev/null | grep -qi "${loc//UTF-8/utf8}" \
-        || sudo locale-gen "$loc" || die "locale-gen $loc failed"
+        || sudo sh -c 'umask 022 && locale-gen "$1"' sh "$loc" || die "locale-gen $loc failed"
 done
 
 # ── System packages ───────────────────────────────────────────────────────────
