@@ -210,6 +210,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - test/linters.bats split into per-area test/linters-*.bats files for bats --jobs (#262)
 - Pre-commit runs dotnet format and cscleanup in the build/test step, restoring once not twice (#302)
 - run-bats on commit runs only a changed script's own test file, speeding one-script commits (#319)
+- Bats tests use a shared require_tools helper for tool-availability skip guards (#248)
 
 ### Deprecated
 ### Removed
