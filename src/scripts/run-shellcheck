@@ -1,0 +1,204 @@
+#!/bin/sh
+# Runs shellcheck under a memory and a time cap, one file per shellcheck
+# process, so a pathological input fails that file's check instead of growing
+# until the host's OOM killer picks a victim (shellcheck 0.11 has been seen to
+# reach several GB on a single ~1 MB file). See #322.
+#
+# Usage: run-shellcheck [shellcheck-option...] [--] file...
+#        run-shellcheck shellcheck-argument... -
+#
+# Arguments before `--` are shellcheck options and every argument after it is
+# a file. Without `--`, leading arguments starting with `-` are options (use
+# the --option=value form) and the rest are files. When any argument is `-`
+# (shellcheck reading stdin, as actionlint calls it), the whole command line
+# runs unchanged as one capped process.
+#
+# Limits (a value of 0 disables that cap):
+#   SHELLCHECK_MEMORY_LIMIT_BYTES  address-space cap per process, default
+#                                  2147483648 (2 GiB)
+#   SHELLCHECK_TIMEOUT_SECONDS     wall-clock cap per process, default 120;
+#                                  a process still running 10 s later is
+#                                  killed
+#
+# The memory cap is applied with prlimit --as, or with ulimit -v in a child sh
+# when prlimit is not installed; the time cap with timeout.
+#
+# Exit status: 0 when every file is clean, 1 when shellcheck reported
+# findings, 2 when a file could not be checked (a cap was hit or shellcheck
+# failed to run), with a message on stderr naming each such file.
+
+DEFAULT_MEMORY_LIMIT_BYTES=2147483648
+DEFAULT_TIMEOUT_SECONDS=120
+KILL_AFTER_SECONDS=10
+
+MEMORY_LIMIT_BYTES="${SHELLCHECK_MEMORY_LIMIT_BYTES:-$DEFAULT_MEMORY_LIMIT_BYTES}"
+TIMEOUT_SECONDS="${SHELLCHECK_TIMEOUT_SECONDS:-$DEFAULT_TIMEOUT_SECONDS}"
+
+err() {
+    printf 'run-shellcheck: %s\n' "$*" >&2
+}
+
+die() {
+    err "$*"
+    exit 2
+}
+
+is_whole_number() {
+    case "$1" in
+        '' | *[!0-9]*) return 1 ;;
+    esac
+    return 0
+}
+
+is_whole_number "$MEMORY_LIMIT_BYTES" \
+    || die "SHELLCHECK_MEMORY_LIMIT_BYTES must be a whole number of bytes (0 disables the cap), got '$MEMORY_LIMIT_BYTES'"
+is_whole_number "$TIMEOUT_SECONDS" \
+    || die "SHELLCHECK_TIMEOUT_SECONDS must be a whole number of seconds (0 disables the cap), got '$TIMEOUT_SECONDS'"
+# Below 1 MiB no shellcheck can even load its shared libraries, so such a
+# value is a unit mistake (KiB or MiB given as bytes), not a real cap.
+if [ "$MEMORY_LIMIT_BYTES" -gt 0 ] && [ "$MEMORY_LIMIT_BYTES" -lt 1048576 ]; then
+    die "SHELLCHECK_MEMORY_LIMIT_BYTES is in bytes and must be at least 1048576 (1 MiB), got '$MEMORY_LIMIT_BYTES'"
+fi
+
+TIMEOUT_AVAILABLE=true
+if [ "$TIMEOUT_SECONDS" -gt 0 ] && ! command -v timeout > /dev/null 2>&1; then
+    TIMEOUT_AVAILABLE=false
+    err "warning: timeout is not installed, so shellcheck runs without a time cap"
+fi
+
+# RUN_SHELLCHECK_NO_PRLIMIT_TEST_OVERRIDE is a test-only escape hatch that
+# forces the ulimit -v fallback on a host that has prlimit; never set it in
+# production shells.
+USE_PRLIMIT=false
+if [ -z "${RUN_SHELLCHECK_NO_PRLIMIT_TEST_OVERRIDE:-}" ] && command -v prlimit > /dev/null 2>&1; then
+    USE_PRLIMIT=true
+fi
+
+# Runs shellcheck with the given arguments under the caps and returns its
+# exit status (or the status timeout reports for it).
+run_capped() {
+    set -- shellcheck "$@"
+    if [ "$TIMEOUT_SECONDS" -gt 0 ] && $TIMEOUT_AVAILABLE; then
+        set -- timeout -k "$KILL_AFTER_SECONDS" "$TIMEOUT_SECONDS" "$@"
+    fi
+    if [ "$MEMORY_LIMIT_BYTES" -eq 0 ]; then
+        "$@"
+    elif $USE_PRLIMIT; then
+        prlimit --as="$MEMORY_LIMIT_BYTES" -- "$@"
+    else
+        # ulimit -v is not in POSIX but dash, bash and busybox sh all have it;
+        # a child sh sets it so the limit stays out of this script's process.
+        # shellcheck disable=SC2016 # expanded by the child sh, not here
+        sh -c 'ulimit -v "$1" || {
+                printf "run-shellcheck: could not set the memory cap with ulimit -v\n" >&2
+                exit 125
+            }
+            shift
+            exec "$@"' sh "$((MEMORY_LIMIT_BYTES / 1024))" "$@"
+    fi
+}
+
+# Prints why <file> could not be checked, from shellcheck's exit <status>.
+# Returns 0 for a clean file, 1 for lint findings and 2 for anything else.
+classify() {
+    _file="$1"
+    _status="$2"
+    case "$_status" in
+        0) return 0 ;;
+        # Results from shellcheck itself: findings (1), unreadable file (2),
+        # bad syntax (3), bad option (4).
+        1 | 2 | 3 | 4) return 1 ;;
+        251)
+            err "$_file: shellcheck exceeded the memory cap of $MEMORY_LIMIT_BYTES bytes (SHELLCHECK_MEMORY_LIMIT_BYTES) and ran out of memory; the file was not checked"
+            ;;
+        124)
+            err "$_file: shellcheck exceeded the time cap of ${TIMEOUT_SECONDS}s (SHELLCHECK_TIMEOUT_SECONDS) and was stopped; the file was not checked"
+            ;;
+        137)
+            err "$_file: shellcheck was killed (exit 137): it exceeded the time cap of ${TIMEOUT_SECONDS}s (SHELLCHECK_TIMEOUT_SECONDS) and ignored the stop signal, or the system killed it for using too much memory; the file was not checked"
+            ;;
+        *)
+            err "$_file: shellcheck did not complete (exit $_status), possibly because it hit the memory cap of $MEMORY_LIMIT_BYTES bytes (SHELLCHECK_MEMORY_LIMIT_BYTES); the file was not checked"
+            ;;
+    esac
+    return 2
+}
+
+# stdin mode: one process, arguments passed through untouched.
+for _arg; do
+    if [ "$_arg" = "-" ]; then
+        run_capped "$@"
+        _rc=$?
+        classify "<stdin>" "$_rc"
+        case $? in
+            0 | 1) exit "$_rc" ;;
+            *) exit 2 ;;
+        esac
+    fi
+done
+
+# Count the leading options. POSIX sh has no arrays, so the options and files
+# both stay in "$@" and are told apart by this count.
+OPTION_COUNT=0
+SEEN_SEPARATOR=false
+for _arg; do
+    if [ "$_arg" = "--" ]; then
+        SEEN_SEPARATOR=true
+        break
+    fi
+    case "$_arg" in
+        -*) OPTION_COUNT=$((OPTION_COUNT + 1)) ;;
+        *) break ;;
+    esac
+done
+
+# Rotate the options to the end of "$@" so the files come first: each file is
+# then shifted off the front while the options stay available at the end.
+_i=0
+while [ "$_i" -lt "$OPTION_COUNT" ]; do
+    _opt="$1"
+    shift
+    set -- "$@" "$_opt"
+    _i=$((_i + 1))
+done
+if $SEEN_SEPARATOR; then
+    shift
+fi
+FILE_COUNT=$(($# - OPTION_COUNT))
+
+[ "$FILE_COUNT" -gt 0 ] || exit 0
+
+RESULT=0
+NOT_CHECKED=""
+_n=0
+while [ "$_n" -lt "$FILE_COUNT" ]; do
+    _file="$1"
+    shift
+    # "$@" is now the remaining files followed by the options; pass only the
+    # options (the last OPTION_COUNT arguments) to this file's process.
+    _skip=$(($# - OPTION_COUNT))
+    _status=0
+    (
+        _j=0
+        while [ "$_j" -lt "$_skip" ]; do
+            shift
+            _j=$((_j + 1))
+        done
+        run_capped "$@" -- "$_file"
+    ) || _status=$?
+    classify "$_file" "$_status"
+    case $? in
+        1) [ "$RESULT" -ne 0 ] || RESULT=1 ;;
+        2)
+            RESULT=2
+            NOT_CHECKED="$NOT_CHECKED $_file"
+            ;;
+    esac
+    _n=$((_n + 1))
+done
+
+if [ -n "$NOT_CHECKED" ]; then
+    err "not checked, shellcheck hit a cap or failed to run:$NOT_CHECKED"
+fi
+
+exit "$RESULT"

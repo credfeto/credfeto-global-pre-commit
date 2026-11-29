@@ -18,16 +18,16 @@ SHELLCHECK_CONFIG='repos:
 
 # Mirrors the production shellcheck hooks' flags (no shell or severity
 # override) so the sourced-library tests below exercise the real hook shape.
-SHELLCHECK_SOURCED_CONFIG='repos:
+SHELLCHECK_SOURCED_CONFIG="repos:
   - repo: local
     hooks:
       - id: shellcheck
         name: shellcheck
-        entry: shellcheck
-        args: [-x, --check-sourced, --source-path=SCRIPTDIR]
+        entry: ${REPO_DIR}/src/scripts/run-shellcheck
+        args: [-x, --check-sourced, --source-path=SCRIPTDIR, --]
         language: system
         types: [shell]
-'
+"
 
 SHELLCHECK_LIBRARIES_CONFIG="repos:
   - repo: local
