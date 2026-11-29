@@ -344,8 +344,8 @@ verified-only `trufflehog` check above with noisier, unverified findings.
 This section is the authoritative description of which files trigger the bats
 hook and which bats files `run-bats` then runs. The code lives in
 `src/scripts/run-bats` (`_bats_file_qualifies`, `_bats_map_files`,
-`_bats_map_direct`, `_bats_naming_files`, `_bats_add_aliases`,
-`_bats_deletion_qualifies` and the loop that calls them).
+`_bats_map_direct`, `_bats_naming_files`, `_bats_map_naming_files`,
+`_bats_add_aliases`, `_bats_deletion_qualifies` and the loop that calls them).
 
 The bats hook has no file filter: pre-commit passes it every staged text file
 and `run-bats` decides what to run. Running "the whole suite" below means
@@ -398,26 +398,34 @@ directory is not found, since git lists no path below one:
   qualifying file anywhere in the repository (tracked or untracked, not
   ignored; symlinks are not read) other than itself whose text names its
   basename, such as a script that runs or sources it or
-  `src/.pre-commit-config.yaml` naming it as a hook `entry:`. Its tests run
-  through the naming file, so changing `src/scripts/check-ignored-files` also
-  runs the tests of `src/hooks/pre-commit`, which runs it. Each naming file
-  maps by the rules above and below, but its own naming files are not
-  followed. The basename must stand alone, preceded by a line start, space,
-  `/`, `=` or quote and followed by a line end, space, quote, `;` or `)`, so
-  a line naming `lib/my-util.sh` does not make it a naming file of
-  `util.sh`. A file that does not qualify, such as `README.md`, is never a
-  naming file. A path built from variables (for example
-  `. "$LIB_DIR/$name.sh"`) names no basename and is not found;
-- the whole suite runs instead when any qualifying file, or any of its
-  naming files, is one of:
+  `src/.pre-commit-config.yaml` naming it as a hook `entry:`. A naming file
+  adds only its own test, `test/<basename without its last extension>.bats`,
+  if that file exists (a `.bats` naming file under `test/` already contains
+  the basename, so the rule above runs it), so
+  changing `src/scripts/check-changelog` also runs `test/install.bats` and
+  `test/precommit-timings.bats`, since `install` and
+  `src/scripts/lib/precommit-timings.sh` name it. The tests that merely
+  mention a naming file's basename are not added, and its own naming files are
+  not followed: `src/hooks/pre-commit` and `install` name nearly every script,
+  and most tests run the hook, so following them would run nearly the whole
+  suite for any one-script change. A naming file that maps to nothing this
+  way, such as `test/test_helper.bash`, `src/.pre-commit-config.yaml` or a
+  script with no test of its own, adds nothing and never makes the whole
+  suite run; CI's whole-suite run still covers what it reaches. The basename
+  must stand alone, preceded by a line start, space, `/`, `=` or quote and
+  followed by a line end, space, quote, `;` or `)`, so a line naming
+  `lib/my-util.sh` does not make it a naming file of `util.sh`. A file that
+  does not qualify, such as `README.md`, is never a naming file. A path built
+  from variables (for example `. "$LIB_DIR/$name.sh"`) names no basename and
+  is not found;
+- the whole suite runs instead when any qualifying file passed to `run-bats`
+  is one of:
   - a `.bats` file under `test/` that no longer exists (deleted or renamed);
   - any other file under `test/`, such as `test/test_helper.bash`;
   - a `.bats` file outside `test/`;
   - `src/.pre-commit-config.yaml`;
   - a file outside the repository;
-  - a file that maps to no bats file by the first two rules above (so a
-    library sourced only by scripts that have no tests still runs the whole
-    suite).
+  - a file that maps to no bats file by the first two rules above.
 
 A `.bats` file under `test/` that checks the repository as a whole, rather
 than the scripts it names, can opt in to every narrowed run with a whole line
