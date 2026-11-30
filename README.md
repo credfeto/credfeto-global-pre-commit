@@ -138,10 +138,18 @@ cd ~/.global-hooks
 ```
 
 To install for every user on the machine instead, run `./install --system` (needs `sudo`).
+Every other user then runs the hooks straight from this checkout, so every directory from
+`/` down to `src/hooks` must be traversable by other users (`o+x`), and `src/hooks` and
+`src/scripts` readable by them too (`o+rx`). `install --system` checks this and stops,
+naming the directory nearest `src/hooks` that is not, without changing any directory itself. A clone
+under a private home directory, or one made under a restrictive `umask` such as `027`,
+usually fails this check: fix the named directory with the `chmod` the message prints, or clone into a
+shared location such as `/opt` and run `./install --system` from there.
 
 `install` will:
 
-1. Make all hook and script files executable, changing only files that are not executable already, so it also works from a read-only, root-owned copy
+1. Make all hook and script files executable, changing only files that need it, so it also works from a read-only, root-owned copy
+   - With `--system`: the files are made readable and executable by all users (`chmod a+rx`, retried with `sudo` when refused) rather than only `+x`, which a restrictive `umask` masks; then every directory from `src/hooks` up to `/` is checked as above
 2. Auto-detect the platform and run `install-deps-arch` or `install-deps-debian`
 3. Run `git config --global core.hooksPath <hooks-dir>` (`git config --system` with `--system`)
 4. Symlink the `run-eslint`, `run-stylelint`, `run-bats`, and `run-pylint` wrapper scripts to `~/.local/bin` (not required for the hook, which puts `src/scripts` on `PATH` itself), remove a `run-psscriptanalyzer` symlink left there by an earlier install, and symlink `composite-action-lint` there too if it is built in the Go bin directory (`$(go env GOPATH)/bin`)
