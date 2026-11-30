@@ -84,23 +84,33 @@ if [ -n "$_other_hooks_path" ]; then
 Remove it first with: git config --${_other_scope} --unset core.hooksPath"
 fi
 
+# Succeeds when PATH has every permission bit in the octal MODE, looking
+# through a symlink. The mode bits are read rather than tested with test -x or
+# test -r, which only answer for the caller, so the owner of a 0750 file is
+# never mistaken for every other user.
+has_mode() {
+    [ -n "$(find -L "$1" -prune -perm "-$2" 2> /dev/null)" ]
+}
+
 # ── Make everything executable ────────────────────────────────────────────────
-# A root-owned --system copy is normally executable already, so only files the
-# caller cannot execute are touched, and a --system install retries as root
-# when the caller is not allowed to change one. A listed file missing from the
-# checkout dies first, because the --system chmod hides its error and the sudo
-# retry would otherwise report it as a permission failure.
+# A root-owned --system copy is normally executable already, so only files
+# that need it are touched, and a --system install retries as root when the
+# caller is not allowed to change one. A --system install makes each file
+# readable and executable by every user, because a plain +x is masked by the
+# umask the checkout was made under and leaves other users unable to run the
+# hooks. A listed file missing from the checkout dies first, because the
+# --system chmod hides its error and the sudo retry would otherwise report it
+# as a permission failure.
 make_executable() {
     for _file in "$@"; do
         [ -e "$_file" ] || die "$_file is missing from the checkout"
-        if [ -x "$_file" ]; then
-            continue
-        fi
         if $SYSTEM_INSTALL; then
-            chmod +x "$_file" 2> /dev/null \
-                || sudo chmod +x "$_file" \
-                || die "Failed to make $_file executable, even with sudo"
+            has_mode "$_file" 0555 && continue
+            chmod a+rx "$_file" 2> /dev/null \
+                || sudo chmod a+rx "$_file" \
+                || die "Failed to make $_file readable and executable by all users, even with sudo"
         else
+            [ -x "$_file" ] && continue
             chmod +x "$_file" || die "Failed to make $_file executable"
         fi
     done
@@ -135,6 +145,41 @@ make_executable \
     "$REPO_DIR/acceptance-test" \
     "$REPO_DIR/install-deps-arch" \
     "$REPO_DIR/install-deps-debian"
+
+# ── Check other users can reach the hooks ────────────────────────────────────
+# A --system install points every user at this checkout, so each directory
+# from the hooks directory up to / must be traversable by other users, and the
+# hooks and scripts directories readable too. Directories are only checked,
+# never changed, because opening one up could widen access to a user's home.
+# The nearest offending directory is named, before anything is configured.
+#
+# SYSTEM_TRAVERSAL_TOP_TEST_OVERRIDE is a test-only escape hatch, so the tests
+# can stop the walk below their private temp directory; never set it in
+# production shells.
+require_other_access() {
+    _dir="$1"
+    _mode="$2"
+    _need="$3"
+    _fix="$4"
+    has_mode "$_dir" "$_mode" \
+        || die "Other users cannot use the hooks: $_dir is not $_need by other users.
+Fix it with: chmod $_fix $_dir
+or clone this repository into a shared location such as /opt and run ./install --system from there."
+}
+
+if $SYSTEM_INSTALL; then
+    require_other_access "$HOOKS_DIR" 0005 "readable and traversable" o+rx
+    require_other_access "$SCRIPTS_DIR" 0005 "readable and traversable" o+rx
+    _traversal_top="${SYSTEM_TRAVERSAL_TOP_TEST_OVERRIDE:-/}"
+    _walk_dir="$(dirname "$HOOKS_DIR")"
+    while :; do
+        require_other_access "$_walk_dir" 0001 "traversable" o+x
+        case "$_walk_dir" in
+            "$_traversal_top" | /) break ;;
+        esac
+        _walk_dir="$(dirname "$_walk_dir")"
+    done
+fi
 
 # ── System git config helpers ────────────────────────────────────────────────
 # Sets SYSTEM_GIT_CONFIG to the system git config's path, whether or not the

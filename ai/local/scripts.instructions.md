@@ -27,6 +27,8 @@ The file list of the `make_executable` call in `install` must contain exactly th
 
 `install` is the only step that guarantees these files carry the executable bit, so a file missing from the list fails to run wherever that bit was lost, and a file in the list that is not an entry point (such as a sourced library under `src/scripts/lib/`) is made executable for no reason.
 
+A `--system` install makes each listed file `a+rx`, judged from its mode bits rather than `test -x`, because a plain `+x` is masked by the umask the checkout was made under and `test -x` only answers for the caller. It then checks that other users can traverse every directory from `src/hooks` up to `/` and read `src/hooks` and `src/scripts`, and dies naming the nearest directory that fails. It never changes a directory's mode, because opening one up could widen access to a user's home.
+
 Before committing any change that adds, removes, or renames a script, hook or root-level executable, verify the `make_executable` file list is consistent with the actual contents of `src/scripts/`, `src/hooks/` and the repository root.
 
 ## `language: system` wrappers invoked by bare name need no PATH symlink

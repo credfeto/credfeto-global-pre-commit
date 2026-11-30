@@ -4,8 +4,11 @@
 # umask is restrictive, because sudo keeps that umask, and one an earlier
 # install left unreadable must be repaired before the dependency step, which
 # runs git as the user. Only read bits are added, so other mode bits an admin
-# chose are kept. Also covers making the listed files executable (with a sudo
-# retry for --system) and linking or copying the wrappers and
+# chose are kept. Also covers making the listed files executable (readable and
+# executable by all users, with a sudo retry, for --system, so a checkout made
+# under umask 027 works for every user), dying under --system when other users
+# cannot read the hooks or scripts directory or traverse a directory above the
+# hooks, and linking or copying the wrappers and
 # composite-action-lint for each install mode, refusing a cross-scope install
 # or dying when the other scope's config cannot be read, and guards that
 # install-deps-arch never calls an AUR helper or makepkg, since everything it
@@ -46,6 +49,12 @@ git config --get user.name > /dev/null
 EOF
         chmod +x "${STAGE}/${_stub}"
     done
+    # Opened to every user whatever the runner's umask, so only a test that
+    # narrows a mode sees a checkout other users cannot use.
+    chmod -R a+rX "${STAGE}"
+    # The walk up from the hooks directory stops at the stage, because bats'
+    # own temp directories above it are private to the runner.
+    export SYSTEM_TRAVERSAL_TOP_TEST_OVERRIDE="${STAGE}"
 
     write_fake_sudo "${FAKE_BIN}"
 
@@ -320,7 +329,7 @@ system_config_has_hooks_path() {
     [[ "${output}" == *"Failed to make the system git config (${FAKE_SYSTEM_GITCONFIG}) world-readable"* ]]
 }
 
-@test "system install runs no chmod +x when every listed file is already executable" {
+@test "system install runs no chmod on a listed file when every one is already readable and executable by all users" {
     local _chmod_log="${BATS_TEST_TMPDIR}/chmod.log"
     # Created empty so the no-match check below does not depend on some other
     # chmod call having written the log.
@@ -330,38 +339,159 @@ system_config_has_hooks_path() {
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     # Exit 1 is no match; a missing or unreadable log exits 2 and fails.
-    run -1 grep -q -- ' +x ' "${_chmod_log}"
+    run -1 grep -Eq -- ' (a\+rx|\+x) ' "${_chmod_log}"
     system_config_has_hooks_path
 }
 
-@test "system install retries a refused chmod +x with sudo and goes on to set core.hooksPath" {
+@test "system install retries a refused chmod a+rx with sudo and goes on to set core.hooksPath" {
     local _chmod_log="${BATS_TEST_TMPDIR}/chmod.log"
     local _sudo_log="${BATS_TEST_TMPDIR}/sudo.log"
     local _script="${STAGE}/src/scripts/run-bats"
-    chmod -x "${_script}"
+    chmod a-x "${_script}"
 
     run_system_install FAKE_CHMOD_LOG="${_chmod_log}" FAKE_SUDO_LOG="${_sudo_log}" FAKE_CHMOD_FAIL=1
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    grep -Fxq "user +x ${_script}" "${_chmod_log}"
-    grep -Fxq "root +x ${_script}" "${_chmod_log}"
-    grep -Fxq "chmod +x ${_script}" "${_sudo_log}"
+    grep -Fxq "user a+rx ${_script}" "${_chmod_log}"
+    grep -Fxq "root a+rx ${_script}" "${_chmod_log}"
+    grep -Fxq "chmod a+rx ${_script}" "${_sudo_log}"
     # Only the file that was not executable is changed.
-    [ "$(grep -c -- ' +x ' "${_chmod_log}")" -eq 2 ]
-    [ -x "${_script}" ]
+    [ "$(grep -c -- ' a+rx ' "${_chmod_log}")" -eq 2 ]
+    [ "$(stat -c %a "${_script}")" = "755" ]
     system_config_has_hooks_path
 }
 
-@test "system install dies naming the file when the sudo chmod +x retry fails" {
+@test "system install dies naming the file when the sudo chmod a+rx retry fails" {
     local _script="${STAGE}/src/scripts/run-bats"
     chmod -x "${_script}"
 
     run_system_install FAKE_CHMOD_FAIL=1 FAKE_SUDO_FAIL_COMMAND=chmod
 
     [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Failed to make ${_script} executable, even with sudo"* ]]
+    [[ "${output}" == *"Failed to make ${_script} readable and executable by all users, even with sudo"* ]]
     [ ! -e "${FAKE_DEPS_RAN_MARKER}" ]
     [ ! -e "${FAKE_SYSTEM_GITCONFIG}" ]
+}
+
+# Re-copies the stage's src under umask 027, as a checkout cloned under that
+# umask is: 0750 directories and executables, 0640 other files.
+restage_src_under_umask_027() {
+    rm -rf "${STAGE}/src"
+    (umask 027 && cp -R "${REPO_DIR}/src" "${STAGE}/src")
+}
+
+# Opens the directories leading to the hooks and scripts to other users, as an
+# admin would, leaving the files as the umask made them.
+open_src_directories() {
+    chmod o+rx "${STAGE}/src" "${STAGE}/src/hooks" "${STAGE}/src/scripts"
+}
+
+LISTED_HOOKS="pre-commit commit-msg pre-push"
+
+@test "system install makes the hooks of a checkout made under umask 027 readable and executable by all users" {
+    restage_src_under_umask_027
+    open_src_directories
+    [ "$(stat -c %a "${STAGE}/src/hooks/pre-commit")" = "750" ]
+
+    run_system_install
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    local _hook
+    for _hook in ${LISTED_HOOKS}; do
+        [ "$(stat -c %a "${STAGE}/src/hooks/${_hook}")" = "755" ]
+    done
+    [ "$(stat -c %a "${STAGE}/src/scripts/run-bats")" = "755" ]
+    system_config_has_hooks_path
+}
+
+@test "system install dies naming the hooks directory of a checkout made under umask 027" {
+    restage_src_under_umask_027
+
+    run_system_install
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Other users cannot use the hooks: ${STAGE}/src/hooks is not readable and traversable by other users."* ]]
+    [[ "${output}" == *"Fix it with: chmod o+rx ${STAGE}/src/hooks"* ]]
+    [[ "${output}" == *"or clone this repository into a shared location such as /opt"* ]]
+    [ ! -e "${FAKE_DEPS_RAN_MARKER}" ]
+    [ ! -e "${FAKE_SYSTEM_GITCONFIG}" ]
+}
+
+@test "system install dies naming the hooks directory when other users cannot read it" {
+    chmod o-r "${STAGE}/src/hooks"
+
+    run_system_install
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"${STAGE}/src/hooks is not readable and traversable by other users."* ]]
+    [ ! -e "${FAKE_DEPS_RAN_MARKER}" ]
+    [ ! -e "${FAKE_SYSTEM_GITCONFIG}" ]
+}
+
+@test "system install dies naming the scripts directory when other users cannot read it" {
+    chmod o-r "${STAGE}/src/scripts"
+
+    run_system_install
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"${STAGE}/src/scripts is not readable and traversable by other users."* ]]
+    [[ "${output}" == *"Fix it with: chmod o+rx ${STAGE}/src/scripts"* ]]
+    [ ! -e "${FAKE_DEPS_RAN_MARKER}" ]
+    [ ! -e "${FAKE_SYSTEM_GITCONFIG}" ]
+}
+
+@test "system install dies naming the non-traversable directory nearest the hooks" {
+    chmod o-x "${STAGE}" "${STAGE}/src"
+
+    run_system_install
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Other users cannot use the hooks: ${STAGE}/src is not traversable by other users."* ]]
+    [[ "${output}" == *"Fix it with: chmod o+x ${STAGE}/src"* ]]
+    [[ "${output}" != *"${STAGE} is not traversable"* ]]
+    [ ! -e "${FAKE_DEPS_RAN_MARKER}" ]
+    [ ! -e "${FAKE_SYSTEM_GITCONFIG}" ]
+}
+
+@test "system install checks every directory up to the top of the walk" {
+    chmod o-x "${STAGE}"
+
+    run_system_install
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Other users cannot use the hooks: ${STAGE} is not traversable by other users."* ]]
+    [ ! -e "${FAKE_DEPS_RAN_MARKER}" ]
+    [ ! -e "${FAKE_SYSTEM_GITCONFIG}" ]
+}
+
+@test "system install walks above the checkout towards / when no top is set" {
+    chmod o-x "${BATS_TEST_TMPDIR}"
+
+    run_system_install SYSTEM_TRAVERSAL_TOP_TEST_OVERRIDE=
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Other users cannot use the hooks: ${BATS_TEST_TMPDIR} is not traversable by other users."* ]]
+    [ ! -e "${FAKE_DEPS_RAN_MARKER}" ]
+    [ ! -e "${FAKE_SYSTEM_GITCONFIG}" ]
+}
+
+@test "per-user install keeps plain chmod +x and ignores directories other users cannot traverse" {
+    local _chmod_log="${BATS_TEST_TMPDIR}/chmod.log"
+    local _script="${STAGE}/src/scripts/run-bats"
+    restage_src_under_umask_027
+    chmod a-x "${_script}"
+
+    umask 027
+    run_user_install FAKE_CHMOD_LOG="${_chmod_log}"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "${output}" != *"Other users cannot use the hooks"* ]]
+    grep -Fxq "user +x ${_script}" "${_chmod_log}"
+    # Exit 1 is no match; a missing or unreadable log exits 2 and fails.
+    run -1 grep -q -- ' a+rx ' "${_chmod_log}"
+    [ "$(stat -c %a "${_script}")" = "750" ]
+    [ "$(stat -c %a "${STAGE}/src/hooks/pre-commit")" = "750" ]
+    [ -e "${FAKE_DEPS_RAN_MARKER}" ]
 }
 
 @test "system install dies naming a listed file missing from the checkout without any chmod or sudo" {
@@ -495,7 +625,7 @@ path_without_go() {
     for _tool in "${FAKE_BIN}"/*; do
         [ "$(basename "${_tool}")" = go ] || ln -s "${_tool}" "${_dir}/"
     done
-    for _tool in cat cut dirname grep install ln mkdir stat tr true; do
+    for _tool in cat cut dirname find grep install ln mkdir stat tr true; do
         link_host_tool "${_tool}" "${_dir}" || return 1
     done
     printf '%s' "${_dir}"
