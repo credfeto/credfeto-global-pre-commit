@@ -17,6 +17,10 @@ die() {
 # supported.
 IGNORED_FILE=$(mktemp "${TMPDIR:-/tmp}/check-ignored-files.XXXXXXXXXX") || die "mktemp failed"
 trap 'rm -f "$IGNORED_FILE"' EXIT
+# dash runs no EXIT trap for a signal that kills it, so an interrupt exits
+# instead, which does run it.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 git ls-files -z | grep -zv 'server\.pfx' | grep -zv '\.gitignore' \
     | git check-ignore --stdin -z --no-index > "$IGNORED_FILE" 2>/dev/null

@@ -88,6 +88,10 @@ case "$_REPO_NAME" in
         # window mktemp exists to close).
         REFDIR=$(mktemp -d "${TMPDIR:-/tmp}/check-changelog.XXXXXXXXXX") || die "mktemp -d failed"
         trap 'rm -rf "$REFDIR"' EXIT
+        # dash runs no EXIT trap for a signal that kills it, so an interrupt
+        # exits instead, which does run it.
+        trap 'exit 130' INT
+        trap 'exit 143' TERM
         REF="$REFDIR/reference-changelog.md"
         ACTUAL_NORM="$REFDIR/actual.norm"
         REF_NORM="$REFDIR/reference.norm"

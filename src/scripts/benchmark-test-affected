@@ -95,6 +95,10 @@ EDGES_FILE=$(mktemp "${TMPDIR:-/tmp}/benchmark-test-affected.edges.XXXXXXXXXX") 
 BENCH_FILE=$(mktemp "${TMPDIR:-/tmp}/benchmark-test-affected.bench.XXXXXXXXXX") || die "mktemp failed"
 UNRESOLVABLE_FILE=$(mktemp "${TMPDIR:-/tmp}/benchmark-test-affected.unresolved.XXXXXXXXXX") || die "mktemp failed"
 trap 'rm -f "$EDGES_FILE" "$BENCH_FILE" "$UNRESOLVABLE_FILE"' EXIT
+# dash runs no EXIT trap for a signal that kills it, so an interrupt exits
+# instead, which does run it.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 printf '%s\n' "$BENCH_PROJECTS" | sed '/^$/d' > "$BENCH_FILE"
 
