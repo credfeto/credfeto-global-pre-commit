@@ -86,6 +86,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Pre-commit output shows how long each hook and runner step took (#279)
 - Reject commits and pushes in repos under ~/work/reference (override: REFERENCE_REPO_ROOT) - #261
 - Pre-commit hook rejects staged files with non-ASCII names (#249)
+- Add acceptance test that die in lib/common.sh writes to stderr, not stdout (#265)
 
 ### Fixed
 - Slow build share warning applies only when the build took SLOW_BUILD_SHARE_MIN_BUILD_SECONDS+ (#308)
