@@ -22,7 +22,7 @@ trap 'rm -f "$IGNORED_FILE"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-git ls-files -z | grep -zv 'server\.pfx' | grep -zv '\.gitignore' \
+git ls-files -z | grep -zv 'server\.pfx' | grep -zv -E '(^|/)\.gitignore$' \
     | git check-ignore --stdin -z --no-index > "$IGNORED_FILE" 2>/dev/null
 STATUS=$?
 IGNORED=$(tr '\000' '\n' < "$IGNORED_FILE")
