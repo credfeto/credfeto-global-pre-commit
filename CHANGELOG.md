@@ -170,7 +170,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shellcheck now runs under a memory and time cap, one process per file (#322)
 - pre-commit: cfn-lint checks templates with quotes, backslashes or spaces in their names (#251)
 - install-deps-debian runs locale-gen under umask 022 so the locale archive stays readable (#269)
-- Hook scripts now clean up temporary files on interrupt or die - #268
+- Hook scripts clean up temporary files on INT/TERM and when buildtest publish fails (#268)
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
