@@ -8,6 +8,7 @@ die() {
 
 BUILDTEST_STARTED=$(date +%s)
 BUILDTEST_REPORT_DIR=
+OUTFOLDER=
 
 # One line per run, success or failure, naming only the steps that ran:
 #   buildtest timings: restore=Ns format=Ns cleanup=Ns build=Ns test=Ns pack=Ns total=Ns
@@ -43,10 +44,15 @@ print_timings() {
 
 cleanup() {
     [ -n "$BUILDTEST_REPORT_DIR" ] && rm -rf "$BUILDTEST_REPORT_DIR"
+    [ -n "$OUTFOLDER" ] && rm -rf "$OUTFOLDER"
     print_timings
     [ "$RESTORE" = "1" ] && git checkout "$RULESET_FILE"
 }
 trap cleanup EXIT
+# dash runs no EXIT trap for a signal that kills it, so an interrupt exits
+# instead, which does run it.
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # timed <step> <command>...
 # Runs <command>, adds the whole seconds it took to <step>'s total for the
@@ -370,6 +376,7 @@ if [ -n "$PUBLISHABLE" ]; then
         "-p:IsProduction=false" \
         --output "$OUTFOLDER" || die "Publish failed: $project (framework: $fw)"
       rm -rf "$OUTFOLDER"
+      OUTFOLDER=
     done <<FRAMEWORKS_EOF
 $FRAMEWORKS_NL
 FRAMEWORKS_EOF
