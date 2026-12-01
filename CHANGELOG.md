@@ -118,7 +118,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - install-deps-debian: fix dotenv-linter asset template to use x86_64/aarch64 (UARCH) naming
 - Fixed install_github_release substitution order so UARCH is expanded before ARCH (no Uamd64)
 - install_github_release: parse GitHub releases/latest with python3 JSON to handle minified responses
-- Set DOTNET_ROLL_FORWARD=Major for dotnet tsqllint to allow roll-forward to newer runtimes (#101)
 - Corrected Arch package names in install-deps-arch: bash-bats->bats, python-pre-commit->pre-commit
 - Fix run-bats with bats 1.10.x on Ubuntu 24.04 by exporting bats_readlinkf to find bats-exec-test
 - Freshness-check tests use a per-test mktemp cache dir so cached SHAs no longer leak between tests
@@ -216,6 +215,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Pre-commit runs dotnet format and cscleanup in the build/test step, restoring once not twice (#302)
 - run-bats on commit runs only a changed script's own test file, speeding one-script commits (#319)
 - Bats tests use a shared require_tools helper for tool-availability skip guards (#248)
+- Run tsqllint without DOTNET_ROLL_FORWARD; install dotnet tools with --allow-roll-forward
 
 ### Deprecated
 ### Removed

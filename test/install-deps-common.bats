@@ -568,7 +568,7 @@ node_temp_removed() {
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     local _expected
     _expected="dotnet new tool-manifest (in ${FAKE_HOME})
-dotnet tool install Credfeto.DotNet.Repo.Formatter (in ${FAKE_HOME})"
+dotnet tool install --allow-roll-forward Credfeto.DotNet.Repo.Formatter (in ${FAKE_HOME})"
     [ "$(home_dotnet_calls)" = "${_expected}" ] || fail_test "unexpected calls: $(calls)"
     [[ "${output}" != *"warning:"* ]]
 }
@@ -594,7 +594,7 @@ dotnet tool install Credfeto.DotNet.Repo.Formatter (in ${FAKE_HOME})"
         run_helper install_cscleanup
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [ "$(home_dotnet_calls)" = "dotnet tool install Credfeto.DotNet.Repo.Formatter (in ${FAKE_HOME})" ] \
+    [ "$(home_dotnet_calls)" = "dotnet tool install --allow-roll-forward Credfeto.DotNet.Repo.Formatter (in ${FAKE_HOME})" ] \
         || fail_test "unexpected calls: $(calls)"
 }
 
@@ -637,7 +637,7 @@ dotnet tool install Credfeto.DotNet.Repo.Formatter (in ${FAKE_HOME})"
     umask 022
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [[ "$(calls)" == *"dotnet tool install --tool-path ${_shared} Credfeto.DotNet.Repo.Formatter root=1 umask=0022"* ]] \
+    [[ "$(calls)" == *"dotnet tool install --allow-roll-forward --tool-path ${_shared} Credfeto.DotNet.Repo.Formatter root=1 umask=0022"* ]] \
         || fail_test "shared install not run: $(calls)"
     [[ "$(calls)" == *"chmod -R a+rX ${_shared} root=1"* ]] || fail_test "shared tool path not opened: $(calls)"
     [[ "$(calls)" == *"/cscleanup ${_wrapper} root=1"* ]] || fail_test "wrapper not installed: $(calls)"
@@ -653,19 +653,22 @@ exec \"${_shared}/cscleanup\" \"\$@\""
     FAKE_SUDO_LOG="${CALL_LOG}" run_helper install_cscleanup
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [[ "$(calls)" == *"${FAKE_BIN}/dotnet tool install --tool-path ${DOTNET_SHARED_TOOLS_TEST_OVERRIDE} Credfeto.DotNet.Repo.Formatter"* ]] \
+    [[ "$(calls)" == *"${FAKE_BIN}/dotnet tool install --allow-roll-forward --tool-path ${DOTNET_SHARED_TOOLS_TEST_OVERRIDE} Credfeto.DotNet.Repo.Formatter"* ]] \
         || fail_test "dotnet not run by its full path: $(calls)"
 }
 
-@test "install_cscleanup updates, without reinstalling, a shared copy that is already installed" {
+# `dotnet tool update` has no --allow-roll-forward and reinstalls the tool
+# without it, so an installed shared copy is updated through
+# `dotnet tool install --allow-roll-forward` as well.
+@test "install_cscleanup updates an installed shared copy with dotnet tool install --allow-roll-forward, never dotnet tool update" {
     write_dotnet_fake
 
     FAKE_SHARED_DOTNET_TOOLS="credfeto.dotnet.repo.formatter 1.0.0 cscleanup" run_helper install_cscleanup
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [[ "$(calls)" == *"dotnet tool update --tool-path ${DOTNET_SHARED_TOOLS_TEST_OVERRIDE} Credfeto.DotNet.Repo.Formatter root=1 umask=0022"* ]] \
-        || fail_test "shared update not run: $(calls)"
-    [[ "$(calls)" != *"tool install --tool-path"* ]] || fail_test "shared install run for an installed tool: $(calls)"
+    [[ "$(calls)" == *"dotnet tool install --allow-roll-forward --tool-path ${DOTNET_SHARED_TOOLS_TEST_OVERRIDE} Credfeto.DotNet.Repo.Formatter root=1 umask=0022"* ]] \
+        || fail_test "shared install not run: $(calls)"
+    [[ "$(calls)" != *"tool update --tool-path"* ]] || fail_test "shared copy updated without --allow-roll-forward: $(calls)"
 }
 
 @test "install_cscleanup installs the shared copy even when the HOME manifest already has cscleanup" {
@@ -676,14 +679,14 @@ exec \"${_shared}/cscleanup\" \"\$@\""
         run_helper install_cscleanup
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [[ "$(calls)" == *"dotnet tool install --tool-path ${DOTNET_SHARED_TOOLS_TEST_OVERRIDE} Credfeto.DotNet.Repo.Formatter root=1"* ]] \
+    [[ "$(calls)" == *"dotnet tool install --allow-roll-forward --tool-path ${DOTNET_SHARED_TOOLS_TEST_OVERRIDE} Credfeto.DotNet.Repo.Formatter root=1"* ]] \
         || fail_test "shared install not run: $(calls)"
 }
 
 @test "install_cscleanup fails, without opening the shared tool path, when the shared install fails" {
     write_dotnet_fake
 
-    FAKE_DOTNET_FAIL="tool install --tool-path" run_helper install_cscleanup
+    FAKE_DOTNET_FAIL="tool install --allow-roll-forward --tool-path" run_helper install_cscleanup
 
     [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
     [[ "${output}" == *"failed to install the shared Credfeto.DotNet.Repo.Formatter dotnet tool"* ]]
