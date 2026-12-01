@@ -327,12 +327,12 @@ child `sh` when `prlimit` is not installed) and `timeout`:
 
 | Variable | Default | Cap |
 | --- | --- | --- |
-| `SHELLCHECK_MEMORY_LIMIT_BYTES` | `2147483648` (2 GiB) | Address space per shellcheck process, in bytes |
+| `SHELLCHECK_MEMORY_LIMIT_BYTES` | `6442450944` (6 GiB) | Address space per shellcheck process, in bytes |
 | `SHELLCHECK_TIMEOUT_SECONDS` | `120` | Wall-clock time per shellcheck process; a process still running 10 s later is killed |
 
 Setting either one to `0` disables that cap. A file that hits a cap fails the
 hook with a message naming the file and the cap (for example
-`run-shellcheck: big.bats: shellcheck exceeded the memory cap of 2147483648
+`run-shellcheck: big.bats: shellcheck exceeded the memory cap of 6442450944
 bytes (SHELLCHECK_MEMORY_LIMIT_BYTES) and ran out of memory; the file was not
 checked`), so it is never mistaken for a lint finding or a pass. Exit status
 is `1` for lint findings and `2` when a file could not be checked.
