@@ -118,7 +118,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - install-deps-debian: fix dotenv-linter asset template to use x86_64/aarch64 (UARCH) naming
 - Fixed install_github_release substitution order so UARCH is expanded before ARCH (no Uamd64)
 - install_github_release: parse GitHub releases/latest with python3 JSON to handle minified responses
-- Set DOTNET_ROLL_FORWARD=Major for dotnet tsqllint to allow roll-forward to newer runtimes (#101)
 - Corrected Arch package names in install-deps-arch: bash-bats->bats, python-pre-commit->pre-commit
 - Fix run-bats with bats 1.10.x on Ubuntu 24.04 by exporting bats_readlinkf to find bats-exec-test
 - Freshness-check tests use a per-test mktemp cache dir so cached SHAs no longer leak between tests
