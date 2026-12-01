@@ -266,7 +266,7 @@ else
     if [ -n "$CSCLEANUP_VERSION" ]; then
         skip  "C# format: cscleanup (*.cs)"           "v${CSCLEANUP_VERSION}"
     else
-        cross "C# format: cscleanup (*.cs)"           "not installed: run from ~ (after 'dotnet new tool-manifest' if ~ has none): dotnet tool install Credfeto.DotNet.Repo.Formatter"
+        cross "C# format: cscleanup (*.cs)"           "not installed: run from ~ (after 'dotnet new tool-manifest' if ~ has none): dotnet tool install --allow-roll-forward Credfeto.DotNet.Repo.Formatter"
     fi
 fi
 

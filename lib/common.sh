@@ -319,8 +319,11 @@ install_composite_action_lint() {
 # tools, so this installs into $HOME rather than --global: the same manifest
 # every other dotnet tool on this machine already uses, giving
 # `dotnet <toolname>` resolution from any repo under $HOME without a per-repo
-# manifest. Runs in a subshell so the caller's working directory is unchanged,
-# and returns non-zero on failure for the caller to report.
+# manifest. A new tool is installed with --allow-roll-forward, which records
+# rollForward in the manifest so the tool runs on a newer .NET runtime when the
+# one it targets is absent; `dotnet tool update` keeps that manifest setting.
+# Runs in a subshell so the caller's working directory is unchanged, and
+# returns non-zero on failure for the caller to report.
 #   $1 = package ID (e.g. Credfeto.DotNet.Repo.Formatter)
 #   $2 = command the package provides (e.g. cscleanup)
 # Requires: dotnet on PATH.
@@ -335,7 +338,7 @@ install_home_dotnet_tool() {
                 'tolower($3)==tolower(cmd) && tolower($1)==tolower(pkg){found=1} END{exit !found}'; then
             dotnet tool update "$1"
         else
-            dotnet tool install "$1"
+            dotnet tool install --allow-roll-forward "$1"
         fi
     )
 }
@@ -353,6 +356,10 @@ SHARED_BIN_DIR="${SHARED_BIN_DIR_TEST_OVERRIDE:-/usr/local/bin}"
 # under a restrictive umask. A wrapper in the shared bin directory lets every
 # account run the tool by name; it is a script rather than a link, so the tool's
 # shim always runs from its real path and finds its .store directory beside it.
+# The tool is always installed with `dotnet tool install --allow-roll-forward`,
+# so it runs on a newer .NET runtime when the one it targets is absent; that
+# command also updates an installed copy to the latest version, whereas
+# `dotnet tool update` has no --allow-roll-forward and reinstalls without it.
 #   $1 = package ID (e.g. Credfeto.DotNet.Repo.Formatter)
 #   $2 = command the package provides (e.g. cscleanup)
 # Requires: dotnet on PATH.
@@ -361,13 +368,7 @@ install_shared_dotnet_tool() {
     dotnet_path=$(command -v dotnet) || return 1
     (
         umask 022
-        if sudo "$dotnet_path" tool list --tool-path "$DOTNET_SHARED_TOOLS" 2>/dev/null \
-            | awk -v pkg="$1" -v cmd="$2" \
-                'tolower($3)==tolower(cmd) && tolower($1)==tolower(pkg){found=1} END{exit !found}'; then
-            sudo "$dotnet_path" tool update --tool-path "$DOTNET_SHARED_TOOLS" "$1"
-        else
-            sudo "$dotnet_path" tool install --tool-path "$DOTNET_SHARED_TOOLS" "$1"
-        fi
+        sudo "$dotnet_path" tool install --allow-roll-forward --tool-path "$DOTNET_SHARED_TOOLS" "$1"
     ) || return 1
     make_tree_readable_by_all "$DOTNET_SHARED_TOOLS"
     (

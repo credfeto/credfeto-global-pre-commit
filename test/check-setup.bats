@@ -121,7 +121,7 @@ output_line() {
     local _line
     _line="$(output_line 'cscleanup (\*.cs)')"
 
-    [[ "${_line}" == *"not installed"*"dotnet tool install Credfeto.DotNet.Repo.Formatter"* ]] \
+    [[ "${_line}" == *"not installed"*"dotnet tool install --allow-roll-forward Credfeto.DotNet.Repo.Formatter"* ]] \
         || fail_with_run_output "${status}" "${output}" "any"
     [[ "${_line}" != *"--global"* ]] \
         || fail_with_run_output "${status}" "${output}" "any"

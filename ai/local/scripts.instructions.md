@@ -77,6 +77,7 @@ A per-user install links the `run-*` wrappers already listed in the *Symlink sys
 5. The `/usr/local/bin` wrapper is a local exception to the rule against putting dotnet tools on `PATH`: it is an `exec` script, not a symlink, so the tool's own apphost resolves its files from `/opt/dotnet-tools`, and the hooks still reach the tool through `src/scripts/lib/dotnet-tool.sh`, whose `shared` method runs `/opt/dotnet-tools/<command>` when no per-user copy is found.
 6. Never drop the checksum verification of a downloaded release, and never install from a download whose checksum line is missing.
 7. When adding a shared dotnet tool, check it in `check-setup` with `shared_dotnet_tool_usable`, and a shared release binary with `shared_tool_usable`, rather than `has`, so `check-setup --system` fails a copy that only resolves under `$HOME`, or a shared copy other users cannot run, and points to `./install-deps-arch` or `./install-deps-debian` (`shared_install_deps_hint`) as the fix.
+8. Install every dotnet tool with `dotnet tool install --allow-roll-forward`, and update the shared copy with that same command rather than `dotnet tool update`, which has no `--allow-roll-forward` and reinstalls the tool without it, because a tool installed with roll-forward runs on a newer .NET runtime for every caller when the runtime it targets is absent. Never set `DOTNET_ROLL_FORWARD` in a hook or script to make a tool run: it only helps that one caller and hides an install that lacks roll-forward.
 
 ## Purpose of `--all-files` mode (MANDATORY)
 
