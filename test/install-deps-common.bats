@@ -1049,6 +1049,7 @@ sqlfluff 3.0.0" run_helper pipx_ensure "" sqlfluff
 # that only record, failing when their name is FAKE_ROOT_PIPX_FAIL.
 write_root_pipx_fakes() {
     write_fake_sudo "${FAKE_BIN}"
+    link_host_tool sh "${FAKE_BIN}"
     export FAKE_SUDO_LOG="${CALL_LOG}"
     local _tool
     for _tool in apt-get python3; do
@@ -1061,14 +1062,24 @@ EOF
     done
 }
 
-@test "ensure_root_pipx does nothing when pipx is already on PATH" {
+@test "ensure_root_pipx only checks root's PATH when root can already run pipx" {
     write_root_pipx_fakes
     write_present_fake pipx
 
     run_helper ensure_root_pipx
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [ -z "$(calls)" ] || fail_test "unexpected calls: $(calls)"
+    [ "$(calls)" = "sh -c command -v pipx" ] || fail_test "unexpected calls: $(calls)"
+}
+
+@test "ensure_root_pipx installs pipx for root when only the caller has it" {
+    write_root_pipx_fakes
+    write_present_fake pipx
+
+    FAKE_SUDO_FAIL_COMMAND="sh" run_helper ensure_root_pipx
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "$(calls)" == *"python3 -m pip install pipx root=1"* ]] || fail_test "pipx not installed for root: $(calls)"
 }
 
 @test "ensure_root_pipx installs pip, then pipx with pip, as root when pipx is missing" {
@@ -1078,7 +1089,8 @@ EOF
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     local _expected
-    _expected="apt-get install -y python3-pip
+    _expected="sh -c command -v pipx
+apt-get install -y python3-pip
 apt-get install -y python3-pip root=1
 python3 -m pip install pipx
 python3 -m pip install pipx root=1"
