@@ -49,11 +49,11 @@ detect_arch() {
     esac
 }
 
-# Installs pipx with pip when it is not on PATH (e.g. no apt package for it).
-# Installed for root, because pipx_ensure runs it through sudo, which cannot
-# see a copy in this user's ~/.local/bin.
+# Installs pipx with pip when root cannot run it (e.g. no apt package for it).
+# Root is checked, not the caller, because pipx_ensure runs it through sudo,
+# whose secure_path cannot see a copy in the caller's ~/.local/bin.
 ensure_root_pipx() {
-    has pipx && return 0
+    sudo sh -c 'command -v pipx' >/dev/null 2>&1 && return 0
     sudo apt-get install -y python3-pip || die "failed to install python3-pip"
     sudo python3 -m pip install pipx || die "failed to install pipx via pip"
 }
