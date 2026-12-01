@@ -387,19 +387,30 @@ fi
 
 if [ "$PACK" = "1" ]; then
   info "Packing..."
-  timed pack dotnet pack \
-    --warnaserror \
-    --configuration Release \
-    --no-restore \
-    "-p:ApiCompatGenerateSuppressionFile=true" \
-    "-p:ContinuousIntegrationBuild=true" \
-    "-p:IncludeSymbols=False" \
-    "-p:IsProduction=false" \
-    "--nowarn:MSB4241" \
-    "-p:Optimize=true" \
-    "-p:SuppressNETCoreSdkPreviewMessage=true" \
-    "-p:Version=0.0.0.1-test" \
-    -nodeReuse:False || die "######## Packing Failed ########"
+  # Each packable project is packed on its own so its time can be reported.
+  # --no-build reuses the build above rather than compiling every project again.
+  PACKABLE=$(grep -R -l "<IsPackable>true</IsPackable>" . --include "*.csproj")
+  while IFS= read -r project; do
+    [ -n "$project" ] || continue
+    _pack_started=$(date +%s)
+    timed pack dotnet pack "$project" \
+      --warnaserror \
+      --configuration Release \
+      --no-restore \
+      --no-build \
+      "-p:ApiCompatGenerateSuppressionFile=true" \
+      "-p:ContinuousIntegrationBuild=true" \
+      "-p:IncludeSymbols=False" \
+      "-p:IsProduction=false" \
+      "--nowarn:MSB4241" \
+      "-p:Optimize=true" \
+      "-p:SuppressNETCoreSdkPreviewMessage=true" \
+      "-p:Version=0.0.0.1-test" \
+      -nodeReuse:False || die "######## Packing Failed: $project ########"
+    info "Packed $project in $(($(date +%s) - _pack_started))s"
+  done <<PACK_EOF
+$PACKABLE
+PACK_EOF
 fi
 
 info "Completed"
