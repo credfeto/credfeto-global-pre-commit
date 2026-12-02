@@ -35,7 +35,7 @@ sudo apt-get install -y \
     pre-commit \
     shellcheck \
     yamllint \
-    python3-flake8 \
+    flake8 \
     python3-venv \
     libxml2-utils \
     curl \
