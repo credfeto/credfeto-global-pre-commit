@@ -15,7 +15,7 @@
 #
 # Limits (a value of 0 disables that cap):
 #   SHELLCHECK_MEMORY_LIMIT_BYTES  address-space cap per process, default
-#                                  2147483648 (2 GiB)
+#                                  6442450944 (6 GiB)
 #   SHELLCHECK_TIMEOUT_SECONDS     wall-clock cap per process, default 120;
 #                                  a process still running 10 s later is
 #                                  killed
@@ -27,7 +27,7 @@
 # findings, 2 when a file could not be checked (a cap was hit or shellcheck
 # failed to run), with a message on stderr naming each such file.
 
-DEFAULT_MEMORY_LIMIT_BYTES=2147483648
+DEFAULT_MEMORY_LIMIT_BYTES=6442450944
 DEFAULT_TIMEOUT_SECONDS=120
 KILL_AFTER_SECONDS=10
 

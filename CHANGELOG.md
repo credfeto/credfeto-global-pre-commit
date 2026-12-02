@@ -218,6 +218,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Bats tests use a shared require_tools helper for tool-availability skip guards (#248)
 - Run tsqllint without DOTNET_ROLL_FORWARD; install dotnet tools with --allow-roll-forward
 - buildtest - pack reuses the earlier build and reports per-package pack timings (#329)
+- Shellcheck default memory cap raised from 2 GiB to 6 GiB so large clean scripts pass - #344
 
 ### Deprecated
 ### Removed

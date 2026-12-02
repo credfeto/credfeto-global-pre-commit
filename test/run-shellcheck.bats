@@ -58,15 +58,15 @@ run_with_stub() {
     run_with_stub "${RUN_SHELLCHECK}" -x --source-path=SCRIPTDIR -- a.sh b.sh
     [ "${status}" -eq 0 ]
     [ "$(wc -l < "${STUB_LOG}")" -eq 2 ]
-    grep -Fx '2097152 | -x --source-path=SCRIPTDIR -- a.sh' "${STUB_LOG}"
-    grep -Fx '2097152 | -x --source-path=SCRIPTDIR -- b.sh' "${STUB_LOG}"
+    grep -Fx '6291456 | -x --source-path=SCRIPTDIR -- a.sh' "${STUB_LOG}"
+    grep -Fx '6291456 | -x --source-path=SCRIPTDIR -- b.sh' "${STUB_LOG}"
 }
 
 @test "run-shellcheck treats leading dash arguments as options when there is no --" {
     printf '#!/bin/sh\necho a\n' > a.sh
     run_with_stub "${RUN_SHELLCHECK}" --shell=sh --severity=warning a.sh
     [ "${status}" -eq 0 ]
-    grep -Fx '2097152 | --shell=sh --severity=warning -- a.sh' "${STUB_LOG}"
+    grep -Fx '6291456 | --shell=sh --severity=warning -- a.sh' "${STUB_LOG}"
 }
 
 @test "run-shellcheck exits 0 without running shellcheck when given no files" {
@@ -90,7 +90,7 @@ run_with_stub() {
     printf '#!/bin/sh\n' > good.sh
     run_with_stub "${RUN_SHELLCHECK}" -- huge.bats good.sh
     [ "${status}" -eq 2 ]
-    [[ "${output}" == *"huge.bats: shellcheck exceeded the memory cap of 2147483648 bytes (SHELLCHECK_MEMORY_LIMIT_BYTES)"* ]]
+    [[ "${output}" == *"huge.bats: shellcheck exceeded the memory cap of 6442450944 bytes (SHELLCHECK_MEMORY_LIMIT_BYTES)"* ]]
     [[ "${output}" == *"not checked, shellcheck hit a cap or failed to run: huge.bats"* ]]
     # The other file is still checked in its own process.
     grep -F -- '-- good.sh' "${STUB_LOG}"
@@ -178,7 +178,7 @@ run_with_stub() {
     run_with_stub sh -c 'printf "echo hi\n" | "$1" --norc -f json --shell bash -e SC1091 -' _ "${RUN_SHELLCHECK}"
     [ "${status}" -eq 0 ]
     [ "$(wc -l < "${STUB_LOG}")" -eq 1 ]
-    grep -Fx '2097152 | --norc -f json --shell bash -e SC1091 -' "${STUB_LOG}"
+    grep -Fx '6291456 | --norc -f json --shell bash -e SC1091 -' "${STUB_LOG}"
 }
 
 @test "stdin mode keeps shellcheck's findings exit status and reports a cap hit" {
@@ -200,7 +200,7 @@ run_with_stub() {
     [ "${status}" -eq 2 ]
     [[ "${output}" == *"lib/huge: shellcheck exceeded the memory cap"* ]]
     [ "$(wc -l < "${STUB_LOG}")" -eq 2 ]
-    grep -Fx '2097152 | -x --check-sourced --source-path=SCRIPTDIR -- lib/small' "${STUB_LOG}"
+    grep -Fx '6291456 | -x --check-sourced --source-path=SCRIPTDIR -- lib/small' "${STUB_LOG}"
 }
 
 # The production hook config, run through the real pre-commit hook: a file
