@@ -1,0 +1,144 @@
+#!/bin/sh
+# Checks that every language: system hook in src/.pre-commit-config.yaml can
+# run: the first word of each hook's entry must name an executable file on
+# PATH, with src/scripts searched first, as the pre-commit hook puts it on PATH
+# itself. Entries containing "/" are paths rather than commands looked up on
+# PATH, so they are skipped. Every problem is listed before exiting non-zero,
+# so a missing tool and a deleted or non-executable wrapper both fail here
+# rather than when a hook first runs.
+
+set -f
+
+die() {
+    if [ -t 2 ]; then
+        printf '\033[31m✗\033[0m %s\n' "$1" >&2
+    else
+        printf '✗ %s\n' "$1" >&2
+    fi
+    exit 1
+}
+
+success() {
+    if [ -t 1 ]; then
+        printf '\033[32m✓\033[0m %s\n' "$1"
+    else
+        printf '✓ %s\n' "$1"
+    fi
+}
+
+SCRIPTS_DIR=$(cd "$(dirname "$0")" && pwd) || die "Could not find the scripts directory"
+CONFIG="$SCRIPTS_DIR/../.pre-commit-config.yaml"
+[ -f "$CONFIG" ] || die "Pre-commit config not found: $CONFIG"
+
+SEARCH_PATH="$SCRIPTS_DIR:$PATH"
+
+# Prints "<id> <first word of entry>" for each language: system hook. A
+# folded or literal block entry (">-", ">", "|", ...) takes its first word from
+# the next non-blank line.
+HOOKS=$(awk '
+function clean(value,    quote) {
+    sub(/[[:space:]]+#.*$/, "", value)
+    sub(/^[[:space:]]+/, "", value)
+    sub(/[[:space:]]+$/, "", value)
+    quote = substr(value, 1, 1)
+    if ((quote == "\"" || quote == "\047") && length(value) > 1 && substr(value, length(value), 1) == quote) {
+        value = substr(value, 2, length(value) - 2)
+    }
+    return value
+}
+function first_word(value,    words) {
+    split(value, words, /[[:space:]]+/)
+    return words[1]
+}
+function flush() {
+    if (id != "" && language == "system" && entry != "") {
+        print id, entry
+    }
+    id = ""
+    entry = ""
+    language = ""
+    pending = 0
+}
+/^[[:space:]]*$/ || /^[[:space:]]*#/ { next }
+pending { entry = first_word(clean($0)); pending = 0; next }
+{
+    line = $0
+    if (line ~ /^[[:space:]]*-[[:space:]]/) {
+        flush()
+        sub(/^[[:space:]]*-[[:space:]]*/, "", line)
+    }
+    sub(/^[[:space:]]+/, "", line)
+}
+line ~ /^id:/ { sub(/^id:/, "", line); id = clean(line); next }
+line ~ /^language:/ { sub(/^language:/, "", line); language = clean(line); next }
+line ~ /^entry:/ {
+    sub(/^entry:/, "", line)
+    line = clean(line)
+    if (line ~ /^[>|][-+0-9]*$/) {
+        pending = 1
+    } else {
+        entry = first_word(line)
+    }
+    next
+}
+END { flush() }
+' "$CONFIG") || die "Could not parse $CONFIG"
+
+[ -n "$HOOKS" ] || die "No language: system hooks found in $CONFIG"
+
+# Prints "found", "not-executable" or "missing" for a command name, searching
+# SEARCH_PATH the way pre-commit does: only an executable file counts.
+lookup() {
+    STATE=missing
+    OLD_IFS=$IFS
+    IFS=:
+    for DIR in $SEARCH_PATH; do
+        [ -n "$DIR" ] || DIR=.
+        if [ -f "$DIR/$1" ]; then
+            if [ -x "$DIR/$1" ]; then
+                IFS=$OLD_IFS
+                echo found
+                return
+            fi
+            STATE=not-executable
+        fi
+    done
+    IFS=$OLD_IFS
+    echo "$STATE"
+}
+
+PROBLEMS=""
+CHECKED=0
+
+while read -r HOOK_ID ENTRY; do
+    [ -n "$HOOK_ID" ] || continue
+    case "$ENTRY" in
+        */*) continue ;;
+    esac
+    CHECKED=$((CHECKED + 1))
+    case $(lookup "$ENTRY") in
+        missing)
+            PROBLEMS="${PROBLEMS}  hook ${HOOK_ID}: ${ENTRY} not found on PATH
+"
+            ;;
+        not-executable)
+            PROBLEMS="${PROBLEMS}  hook ${HOOK_ID}: ${ENTRY} is not executable
+"
+            ;;
+    esac
+done <<EOF
+$HOOKS
+EOF
+
+if [ -n "$PROBLEMS" ]; then
+    if [ -t 2 ]; then
+        printf '\033[31m✗\033[0m %s\n' "Hook commands that cannot run:" >&2
+    else
+        printf '✗ %s\n' "Hook commands that cannot run:" >&2
+    fi
+    printf '%s' "$PROBLEMS" >&2
+    exit 1
+fi
+
+success "All $CHECKED system hook commands resolve to executables"
+exit 0

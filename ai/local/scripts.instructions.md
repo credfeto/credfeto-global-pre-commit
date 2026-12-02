@@ -39,7 +39,11 @@ When adding a new `language: system` wrapper that is invoked by bare name (MANDA
 
 1. Add it to the file list of the `make_executable` call in `install` (see *When adding a new script*), because pre-commit can only run it if it is executable.
 2. Do not add a symlink line for it to `install`, because the hook already puts it on `PATH`.
-3. Optionally add it to the consuming container images' (e.g. `credfeto-orchestrator`'s `development-full` / `development-agent`) build-time wrapper check. That check only confirms that the wrappers it names resolve; a wrapper it does not name is still reachable through `src/scripts/` on `PATH` and does not fail the image build.
+3. Do not add it to any list of wrappers in a consuming container image (e.g. `credfeto-orchestrator`'s `development-full` / `development-agent`). Those images run `src/scripts/verify-install`, which reads every `language: system` hook from `src/.pre-commit-config.yaml` itself.
+
+## Every `language: system` hook must resolve (MANDATORY)
+
+`src/scripts/verify-install` fails, naming the hook, when the first word of a `language: system` hook's `entry` is not an executable file on `PATH` with `src/scripts` searched first; an entry containing `/` is not checked. `install` runs it last and dies when it fails, and the acceptance-test workflow runs `install` without ignoring its exit status, so the check gates CI. Never make a missing tool or wrapper pass it: remove or rename a wrapper in the same change as every hook entry that names it, and install every tool a hook entry names in `install-deps-arch` and `install-deps-debian`.
 
 A per-user install links the `run-*` wrappers already listed in the *Symlink system-hook wrappers onto PATH* block of `install` into `$HOME/.local/bin`; the hook does not need these links, which is why a new wrapper gets none (step 2 above). A `--system` install must create no wrapper links, because `src/hooks/pre-commit` prepends its own `src/scripts` to `PATH` for every user who commits through it.
 

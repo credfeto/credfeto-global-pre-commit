@@ -10,7 +10,8 @@
 # cannot read the hooks or scripts directory or traverse a directory above the
 # hooks, and linking or copying the wrappers and
 # composite-action-lint for each install mode, refusing a cross-scope install
-# or dying when the other scope's config cannot be read, and guards that
+# or dying when the other scope's config cannot be read, running
+# verify-install after check-setup and dying when it fails, and guards that
 # install-deps-arch never calls an AUR helper or makepkg, since everything it
 # installs comes from pacman repos or releases.
 #
@@ -38,6 +39,7 @@ setup() {
         printf '#!/bin/sh\nexit 0\n' > "${STAGE}/${_stub}"
         chmod +x "${STAGE}/${_stub}"
     done
+    write_fake_verify_install
     # The real dependency step can run git as the user (the nvm installer on
     # Debian), so the stub does too and records that git worked.
     for _stub in install-deps-arch install-deps-debian; do
@@ -154,6 +156,20 @@ EOF
 
     export FAKE_SYSTEM_GITCONFIG="${FAKE_ETC_DIR}/gitconfig"
     export FAKE_DEPS_RAN_MARKER="${BATS_TEST_TMPDIR}/deps-ran"
+}
+
+# Stands in for verify-install, so no test depends on the host's tools. It
+# appends its name to FAKE_ORDER_LOG when that is set, and exits with
+# FAKE_VERIFY_INSTALL_STATUS (0 by default), naming a problem when that is not 0.
+write_fake_verify_install() {
+    cat > "${STAGE}/src/scripts/verify-install" <<'EOF'
+#!/bin/sh
+[ -z "${FAKE_ORDER_LOG:-}" ] || printf 'verify-install\n' >> "$FAKE_ORDER_LOG"
+_status="${FAKE_VERIFY_INSTALL_STATUS:-0}"
+[ "$_status" -eq 0 ] || printf '  hook fake: fake-tool not found on PATH\n' >&2
+exit "$_status"
+EOF
+    chmod +x "${STAGE}/src/scripts/verify-install"
 }
 
 # run_system_install [NAME=value ...]
@@ -377,7 +393,7 @@ system_config_has_hooks_path() {
 # umask is: 0750 directories and executables, 0640 other files.
 restage_src_under_umask_027() {
     rm -rf "${STAGE}/src"
-    (umask 027 && cp -R "${REPO_DIR}/src" "${STAGE}/src")
+    (umask 027 && cp -R "${REPO_DIR}/src" "${STAGE}/src" && write_fake_verify_install)
 }
 
 # Opens the directories leading to the hooks and scripts to other users, as an
@@ -401,6 +417,7 @@ LISTED_HOOKS="pre-commit commit-msg pre-push"
         [ "$(stat -c %a "${STAGE}/src/hooks/${_hook}")" = "755" ]
     done
     [ "$(stat -c %a "${STAGE}/src/scripts/run-bats")" = "755" ]
+    [ "$(stat -c %a "${STAGE}/src/scripts/verify-install")" = "755" ]
     system_config_has_hooks_path
 }
 
@@ -776,6 +793,37 @@ add_fake_composite_action_lint() {
     [ ! -e "${SYSTEM_BIN_DIR_TEST_OVERRIDE}/composite-action-lint" ]
     system_config_has_hooks_path
     [ -e "${_check_setup_marker}" ]
+}
+
+@test "per-user install runs verify-install after check-setup" {
+    local _order_log="${BATS_TEST_TMPDIR}/order.log"
+    cat > "${STAGE}/check-setup" <<'EOF'
+#!/bin/sh
+printf 'check-setup\n' >> "$FAKE_ORDER_LOG"
+EOF
+
+    run_user_install FAKE_ORDER_LOG="${_order_log}"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [ "$(cat "${_order_log}")" = "check-setup
+verify-install" ]
+}
+
+@test "per-user install dies naming the hooks that cannot run when verify-install fails" {
+    run_user_install FAKE_VERIFY_INSTALL_STATUS=1
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"hook fake: fake-tool not found on PATH"* ]]
+    [[ "${output}" == *"✗ Some pre-commit hooks cannot run; install the tools listed above and re-run install"* ]]
+}
+
+@test "system install dies naming the hooks that cannot run when verify-install fails" {
+    run_system_install FAKE_VERIFY_INSTALL_STATUS=1
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"hook fake: fake-tool not found on PATH"* ]]
+    [[ "${output}" == *"✗ Some pre-commit hooks cannot run; install the tools listed above and re-run install"* ]]
+    system_config_has_hooks_path
 }
 
 @test "system install skips the dependency step on an unrecognised distro" {
