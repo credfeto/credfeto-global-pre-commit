@@ -149,7 +149,7 @@ repos:
       # Sourced files outside the repo are linted too; opt one out with
       # `# shellcheck source=/dev/null` on the line above its `source`.
       # run-shellcheck checks each file in its own shellcheck process under a
-      # memory and a time cap (SHELLCHECK_MEMORY_LIMIT_BYTES, default 2 GiB;
+      # memory and a time cap (SHELLCHECK_MEMORY_LIMIT_BYTES, default 6 GiB;
       # SHELLCHECK_TIMEOUT_SECONDS, default 120), so a pathological file fails
       # its check instead of exhausting the host's memory (#322). The trailing
       # -- separates these options from the files pre-commit appends.
