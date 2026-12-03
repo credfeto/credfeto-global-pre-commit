@@ -1,7 +1,8 @@
 #!/usr/bin/env bats
 # Acceptance tests for the temporary files and directories that
 # src/scripts/check-changelog, src/scripts/benchmark-test-affected,
-# src/scripts/check-ignored-files and src/scripts/buildtest create: each is
+# src/scripts/check-ignored-files, src/scripts/check-zone-files and
+# src/scripts/buildtest create: each is
 # removed when the script dies or is terminated part-way through (Ctrl-C, or
 # a killed hook), not only when it finishes normally. dash runs no EXIT trap
 # for a signal that kills it, so a script that only traps EXIT leaks them.
@@ -97,6 +98,22 @@ make_plain_repo() {
     write_terminating_tool awk
 
     run_script sh "${REPO_DIR}/src/scripts/benchmark-test-affected" "${T}/src"
+
+    [ "${status}" -eq 143 ] || fail_with_run_output "${status}" "${output}" 143
+    script_temp_removed
+}
+
+# ── src/scripts/check-zone-files ─────────────────────────────────────────────
+
+@test "check-zone-files removes its working directory when terminated mid-run" {
+    local T="${BATS_TEST_TMPDIR}/zones"
+    mkdir -p "${T}"
+    # shellcheck disable=SC2016 # $TTL is a zone file directive, not an expansion
+    printf '$TTL 3600\n@ IN SOA ns.lan. hostmaster.lan. ( 1 3600 600 86400 3600 )\n' > "${T}/lan.db"
+    # awk only runs once the working directory exists.
+    write_terminating_tool awk
+
+    run_script sh "${REPO_DIR}/src/scripts/check-zone-files" "${T}/lan.db"
 
     [ "${status}" -eq 143 ] || fail_with_run_output "${status}" "${output}" 143
     script_temp_removed

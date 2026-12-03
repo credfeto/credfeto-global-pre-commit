@@ -417,6 +417,14 @@ else
     cross "VALIDATE_XML: xmllint            (system)" "not installed"
 fi
 
+# Optional: check-zone-files skips its BIND syntax check without it, so it is
+# never a failure.
+if has named-checkzone; then
+    skip  "BIND zone files: named-checkzone (optional)" "$(named-checkzone -v 2>/dev/null | head -1)"
+else
+    skip  "BIND zone files: named-checkzone (optional)" "not installed; zone syntax check skipped (bind9-utils / bind)"
+fi
+
 if has bats; then
     skip  "VALIDATE_BATS: bats tests        (system)" "$(bats --version 2>/dev/null)"
 else

@@ -1,0 +1,142 @@
+#!/bin/sh
+# Checks staged BIND zone files: *.db files whose first line that is not
+# blank or a ; comment is a $ORIGIN or $TTL directive. Any other *.db file
+# (SQLite, Berkeley DB and so on) is left alone.
+#
+# Each zone file is checked with named-checkzone when it is installed; it is
+# optional, so when it is missing the syntax check is skipped with a notice
+# rather than failing. The zone files staged in each directory are then
+# checked together with check-zone-names (vendored from credfeto-dns), which
+# needs the whole set to compare a parent zone with its sub-zones.
+#
+# The zone name comes from the file's $ORIGIN, or else from its file name
+# minus .db. check-zone-names names zones from file names, so it is run
+# against a temporary directory of links named <zone>.db, which also keeps
+# it from reading unstaged or non-zone *.db files beside the staged ones.
+
+SCRIPT_DIR=$(dirname "$0")
+
+WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/check-zone-files.XXXXXXXXXX") || {
+    printf '\n\033[31m✗\033[0m %s\n' "check-zone-files: mktemp failed" >&2
+    exit 1
+}
+trap 'rm -rf "$WORK_DIR"' EXIT
+# dash runs no EXIT trap for a signal that kills it, so an interrupt exits
+# through the EXIT trap instead.
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+# One line per directory with staged zone files; the line number names the
+# directory's link folder under WORK_DIR.
+DIR_LIST="$WORK_DIR/dirs"
+: >"$DIR_LIST"
+
+# zone_origin <file>
+# Prints the file's $ORIGIN (nothing when it has none) and succeeds when the
+# file is a zone file; fails without printing anything otherwise.
+zone_origin() {
+    awk '
+        { sub(/\r$/, "") }
+        /^[ \t]*(;.*)?$/ { next }
+        !started {
+            started = 1
+            directive = toupper($1)
+            if (directive != "$ORIGIN" && directive != "$TTL") {
+                status = 1
+                exit
+            }
+        }
+        toupper($1) == "$ORIGIN" { print $2; exit }
+        $1 !~ /^\$/ { exit }
+        END {
+            if (!started) {
+                status = 1
+            }
+            exit status
+        }
+    ' "$1"
+}
+
+# link_dir <directory>
+# Prints the link folder for <directory>, creating it on first use.
+link_dir() {
+    INDEX=$(grep -Fxn -- "$1" "$DIR_LIST" | head -n 1 | cut -d: -f1)
+    if [ -z "$INDEX" ]; then
+        printf '%s\n' "$1" >>"$DIR_LIST"
+        INDEX=$(wc -l <"$DIR_LIST" | tr -d ' ')
+        mkdir "$WORK_DIR/$INDEX" || return 1
+    fi
+    printf '%s' "$WORK_DIR/$INDEX"
+}
+
+FAILED=0
+CHECKZONE_STATE=unknown
+
+for FILE in "$@"; do
+    [ -f "$FILE" ] || continue
+    ORIGIN=$(zone_origin "$FILE") || continue
+
+    if [ -n "$ORIGIN" ]; then
+        ZONE=$ORIGIN
+    else
+        ZONE=$(basename "$FILE" .db)
+    fi
+    ZONE=$(printf '%s' "${ZONE%.}" | tr '[:upper:]' '[:lower:]')
+    case "$ZONE" in
+        '' | *[!a-z0-9._-]*)
+            printf '\n\033[31m✗\033[0m %s\n' "Invalid zone name in a BIND zone file:" >&2
+            printf '  %s: zone name "%s" (from its %s line or file name) is not a valid domain name\n' "$FILE" "$ZONE" "\$ORIGIN" >&2
+            FAILED=1
+            continue
+            ;;
+    esac
+
+    if [ "$CHECKZONE_STATE" = unknown ]; then
+        if command -v named-checkzone >/dev/null 2>&1; then
+            CHECKZONE_STATE=present
+        else
+            CHECKZONE_STATE=missing
+            printf '%s\n' "named-checkzone not installed; skipping the BIND zone syntax check (install bind9-utils or bind to enable it)"
+        fi
+    fi
+
+    if [ "$CHECKZONE_STATE" = present ]; then
+        if ! OUTPUT=$(named-checkzone "$ZONE" "$FILE" 2>&1); then
+            printf '\n\033[31m✗\033[0m %s\n' "named-checkzone rejected ${FILE} (zone ${ZONE}); fix the errors it reports:" >&2
+            printf '%s\n' "$OUTPUT" | sed 's/^/  /' >&2
+            FAILED=1
+        fi
+    fi
+
+    LINKS=$(link_dir "$(dirname "$FILE")") || {
+        printf '\n\033[31m✗\033[0m %s\n' "check-zone-files: could not create a link folder in $WORK_DIR" >&2
+        exit 1
+    }
+    if [ -e "$LINKS/$ZONE.source" ]; then
+        printf '\n\033[31m✗\033[0m %s\n' "Two BIND zone files define the same zone:" >&2
+        printf '  %s: zone %s is also defined by %s; keep each zone in one file\n' "$FILE" "$ZONE" "$(cat "$LINKS/$ZONE.source")" >&2
+        FAILED=1
+        continue
+    fi
+    printf '%s' "$FILE" >"$LINKS/$ZONE.source"
+    case "$FILE" in
+        /*) TARGET=$FILE ;;
+        *) TARGET="$PWD/$FILE" ;;
+    esac
+    ln -s "$TARGET" "$LINKS/$ZONE.db"
+done
+
+if [ -s "$DIR_LIST" ]; then
+    if ! command -v python3 >/dev/null 2>&1; then
+        printf '\n\033[31m✗\033[0m %s\n' "check-zone-files: python3 not found on PATH; it runs check-zone-names" >&2
+        exit 1
+    fi
+    INDEX=1
+    while [ -d "$WORK_DIR/$INDEX" ]; do
+        # -B keeps a __pycache__ folder out of the hooks checkout.
+        python3 -B "$SCRIPT_DIR/check-zone-names" --zones "$WORK_DIR/$INDEX" || FAILED=1
+        INDEX=$((INDEX + 1))
+    done
+fi
+
+exit "$FAILED"
