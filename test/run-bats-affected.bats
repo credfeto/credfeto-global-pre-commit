@@ -193,6 +193,89 @@ setup() {
     assert_ran_full_suite "${status}" "${output}"
 }
 
+# write_helper <repo> <path> [<load line>...]
+# Writes <repo>/<path>, a bats helper defining one function, followed by
+# <load line>... so it can load other helpers.
+write_helper() {
+    local _repo="$1" _path="$2"
+    shift 2
+    { printf 'helper_fn() { true; }\n'; printf '%s\n' "$@"; } > "${_repo}/${_path}"
+}
+
+# add_load <repo> <bats file> <load line>
+# Appends <load line> to the fixture .bats file <repo>/test/<bats file>.
+add_load() {
+    printf '%s\n' "$3" >> "$1/test/$2"
+}
+
+@test "run-bats with a test helper runs exactly the .bats files that load it, in any load form" {
+    mkdir -p "${T}/test/helpers"
+    write_helper "${T}" test/helpers/shared_helper.bash
+    add_load "${T}" alpha-tool.bats 'load helpers/shared_helper'
+    add_load "${T}" beta.bats 'load "helpers/shared_helper"'
+    add_load "${T}" gamma.bats "load 'helpers/shared_helper.bash'"
+    run_affected "${T}" test/helpers/shared_helper.bash
+    assert_ran_only "${status}" "${output}" marker-alpha marker-beta marker-gamma
+}
+
+@test "run-bats with a test helper runs the .bats files that load it through another helper" {
+    write_helper "${T}" test/inner_helper.bash
+    write_helper "${T}" test/outer_helper.bash 'load inner_helper'
+    add_load "${T}" delta.bats 'load outer_helper'
+    add_load "${T}" alpha-tool.bats 'load inner_helper'
+    run_affected "${T}" test/inner_helper.bash
+    assert_ran_only "${status}" "${output}" marker-alpha marker-delta
+}
+
+@test "run-bats follows a load cycle between test helpers once" {
+    # The load back to one_helper sits in a function nothing calls, so the
+    # cycle exists for run-bats' search without making bats recurse.
+    write_helper "${T}" test/one_helper.bash 'load two_helper'
+    write_helper "${T}" test/two_helper.bash 'never_called() {' '    load one_helper' '}'
+    add_load "${T}" delta.bats 'load two_helper'
+    run_affected "${T}" test/one_helper.bash
+    assert_ran_only "${status}" "${output}" marker-delta
+}
+
+@test "run-bats with a test helper no .bats file loads runs the full suite and names it" {
+    write_helper "${T}" test/unused_helper.bash
+    run_affected "${T}" test/unused_helper.bash
+    assert_ran_full_suite "${status}" "${output}"
+    [[ "${output}" == *"run-bats: no .bats file loads test/unused_helper.bash, running the whole suite"* ]] ||
+        fail_with_run_output "${status}" "${output}" "0 naming test/unused_helper.bash"
+}
+
+@test "run-bats does not treat a load of a longer helper name ending in the helper's as loading it" {
+    write_helper "${T}" test/helper.bash
+    write_helper "${T}" test/my_helper.bash
+    add_load "${T}" delta.bats 'load my_helper'
+    run_affected "${T}" test/helper.bash
+    assert_ran_full_suite "${status}" "${output}"
+}
+
+@test "run-bats with a test helper named only .bash runs the full suite" {
+    write_helper "${T}" test/.bash
+    add_load "${T}" delta.bats 'load .bash'
+    run_affected "${T}" test/.bash
+    assert_ran_full_suite "${status}" "${output}"
+}
+
+@test "run-bats with a test helper loaded by a helper whose name holds a newline runs the full suite" {
+    write_helper "${T}" test/target_helper.bash
+    write_helper "${T}" "test/new"$'\n'"line_helper.bash" 'load target_helper'
+    run_affected "${T}" test/target_helper.bash
+    assert_ran_full_suite "${status}" "${output}"
+}
+
+@test "run-bats maps a non-.bash file under test/ only by a load naming it in full" {
+    write_helper "${T}" test/tool.sh
+    write_helper "${T}" test/tool.bash
+    add_load "${T}" alpha-tool.bats 'load tool'
+    add_load "${T}" beta.bats 'load tool.sh'
+    run_affected "${T}" test/tool.sh
+    assert_ran_only "${status}" "${output}" marker-beta
+}
+
 @test "run-bats with a shell script no test mentions runs the full suite" {
     run_affected "${T}" src/scripts/orphan.sh
     assert_ran_full_suite "${status}" "${output}"

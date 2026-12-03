@@ -3,8 +3,8 @@
 # affect. Usage:
 #   run-bats <file>...     run the tests affected by the qualifying files
 #                          (see _bats_file_qualifies, _bats_map_files,
-#                          _bats_naming_files, _bats_map_naming_files,
-#                          _bats_add_aliases and
+#                          _bats_map_helper, _bats_naming_files,
+#                          _bats_map_naming_files, _bats_add_aliases and
 #                          _bats_deletion_qualifies)
 #   run-bats --all-files   run the whole suite if any tracked file qualifies
 #   run-bats               run the whole suite unconditionally (for callers
@@ -232,6 +232,12 @@ _bats_deletion_qualifies() {
 # needs no stable order.
 declare -A _bats_targets=()
 
+# Prints each of $@, NUL-terminated, with every ERE metacharacter escaped so
+# it matches literally.
+_bats_ere_escape() {
+    printf '%s\0' "$@" | sed -z 's/[][\.*^$+?(){}|/]/\\&/g'
+}
+
 # Prints, NUL-terminated and repo-root-relative, every tracked or untracked
 # (not ignored) file in the repository that names one of the basenames $@: a
 # script that runs or sources it, or a config that invokes it. A basename
@@ -241,8 +247,7 @@ declare -A _bats_targets=()
 _bats_naming_files() {
     local pattern
     local -a escaped=() args=()
-    # Escape every ERE metacharacter so each basename matches literally.
-    mapfile -d '' -t escaped < <(printf '%s\0' "$@" | sed -z 's/[][\.*^$+?(){}|/]/\\&/g')
+    mapfile -d '' -t escaped < <(_bats_ere_escape "$@")
     for pattern in "${escaped[@]}"; do
         args+=(-e '(^|[[:space:]/="'\''])'"$pattern"'([[:space:]";'\'')]|$)')
     done
@@ -274,11 +279,57 @@ _bats_repo_relative() {
     esac
 }
 
+# Adds to _bats_targets every test/ .bats file that loads the repo-relative
+# test/ helper $1 with bats' `load`, directly or through the test/ .bash
+# helpers that load it, following each helper once so a load cycle ends.
+# `load` takes a helper's path with or without its .bash extension, quoted or
+# not and with or without a directory, so a .bash helper matches by its
+# basename with or without .bash and any other file by its whole basename;
+# a longer name ending in it does not match. One git grep per level of
+# helpers searches for every name at once. Returns 1, naming the file on
+# stderr, when no .bats file loads it, so the whole suite must run.
+_bats_map_helper() {
+    local name file found=0
+    local -a names=("${1##*/}") stems=() escaped=() args=()
+    local -A seen=(["$1"]=1)
+    while [ "${#names[@]}" -gt 0 ]; do
+        stems=()
+        for name in "${names[@]}"; do
+            stems+=("${name%.bash}")
+        done
+        mapfile -d '' -t escaped < <(_bats_ere_escape "${stems[@]}")
+        args=()
+        for file in "${!names[@]}"; do
+            name=${escaped[file]}
+            [ -n "$name" ] || return 1
+            [ "${names[file]}" = "${stems[file]}" ] || name="$name(\\.bash)?"
+            args+=(-e '^[[:space:]]*load[[:space:]]+["'\'']?([^[:space:]"'\'']*/)?'"$name"'["'\'']?([[:space:]]|$)')
+        done
+        names=()
+        while IFS= read -r -d '' file; do
+            [ -z "${seen["$file"]:-}" ] || continue
+            seen["$file"]=1
+            case "$file" in
+                *$'\n'*) return 1 ;;
+                *.bats)
+                    _bats_targets["$REPO_ROOT/$file"]=1
+                    found=1
+                    ;;
+                *) names+=("${file##*/}") ;;
+            esac
+        done < <(git -C "$REPO_ROOT" grep --untracked -I -l -z -E "${args[@]}" -- 'test/*.bats' 'test/*.bash' 2>/dev/null)
+    done
+    [ "$found" = 1 ] && return 0
+    printf 'run-bats: no .bats file loads %s, running the whole suite\n' "$1" >&2
+    return 1
+}
+
 # Adds the bats files that name the repo-relative paths $@ to _bats_targets:
-# a test/ .bats file runs itself, any other file test/<stem>.bats and every
-# test/ .bats file containing its basename. One grep searches test/ for every
-# basename at once. Returns 1 when a path cannot be narrowed down, so the
-# whole suite must run.
+# a test/ .bats file runs itself, any other file under test/ the .bats files
+# that load it (_bats_map_helper), and any other file test/<stem>.bats and
+# every test/ .bats file containing its basename. One grep searches test/ for
+# every basename at once. Returns 1 when a path cannot be narrowed down, so
+# the whole suite must run.
 _bats_map_direct() {
     local rel base stem file line
     local -a bases=() args=()
@@ -296,7 +347,11 @@ _bats_map_direct() {
                 _bats_targets["$REPO_ROOT/$rel"]=1
                 continue
                 ;;
-            test/* | *.bats) return 1 ;;
+            *.bats) return 1 ;;
+            test/*)
+                _bats_map_helper "$rel" || return 1
+                continue
+                ;;
         esac
         stem=${base%.*}
         if [ -n "$stem" ] && [ -f "$REPO_ROOT/test/$stem.bats" ]; then
@@ -382,8 +437,8 @@ _bats_map_files() {
 # untracked and not ignored) that points at a passed file, so it maps as a
 # changed file too: pre-commit passes only the path that changed, yet a
 # symlink to it behaves differently from then on, and its own tests (named
-# after the symlink) must run. A symlink under test/ therefore runs the whole
-# suite, as one passed directly does. Returns 1 when the symlinks cannot be
+# after the symlink) must run. A symlink under test/ therefore maps as a test
+# helper, as one passed directly does. Returns 1 when the symlinks cannot be
 # resolved, so the whole suite must run.
 _bats_add_aliases() {
     local entry path file i

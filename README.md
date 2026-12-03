@@ -368,8 +368,9 @@ verified-only `trufflehog` check above with noisier, unverified findings.
 This section is the authoritative description of which files trigger the bats
 hook and which bats files `run-bats` then runs. The code lives in
 `src/scripts/run-bats` (`_bats_file_qualifies`, `_bats_map_files`,
-`_bats_map_direct`, `_bats_naming_files`, `_bats_map_naming_files`,
-`_bats_add_aliases`, `_bats_deletion_qualifies` and the loop that calls them).
+`_bats_map_direct`, `_bats_map_helper`, `_bats_naming_files`,
+`_bats_map_naming_files`, `_bats_add_aliases`, `_bats_deletion_qualifies` and
+the loop that calls them).
 
 The bats hook has no file filter: pre-commit passes it every staged text file
 and `run-bats` decides what to run. Running "the whole suite" below means
@@ -408,11 +409,26 @@ symlink in the repository (tracked, or untracked and not ignored) that points
 at a passed file is mapped as a changed file too: changing
 `src/scripts/alpha-tool.sh` also runs the tests of a
 `src/scripts/alias-tool.sh -> alpha-tool.sh`, since the symlink now behaves
-differently. Such a symlink under `test/` therefore runs the whole suite, and
-so does one that maps to no bats file. A file reached through a symlinked
-directory is not found, since git lists no path below one:
+differently. Such a symlink under `test/` therefore maps as a test helper
+(below), and one that maps to no bats file runs the whole suite. A file
+reached through a symlinked directory is not found, since git lists no path
+below one:
 
 - a `test/**/*.bats` file that exists runs itself;
+- any other file under `test/`, such as a shared `*.bash` helper, is a **test
+  helper** and runs every `.bats` file under `test/` that loads it with bats'
+  `load`, directly or through other `test/**/*.bash` helpers that load it
+  (searched recursively in the working tree, tracked or untracked, not
+  ignored). A
+  load line starts with `load` and names the helper, quoted or not, with or
+  without a directory: a `.bash` helper matches by its basename with or
+  without `.bash` (`load my_helper`, `load "my_helper"`,
+  `load 'helpers/my_helper.bash'`), any other file only by its whole basename
+  (`load tool.sh`). A longer name ending in the helper's, such as
+  `load test_helper` for `test/helper.bash`, does not match. When no `.bats`
+  file loads it, `run-bats` prints
+  `run-bats: no .bats file loads <file>, running the whole suite` and runs
+  the whole suite;
 - any other file runs `test/<basename without its last extension>.bats` if
   that file exists, plus every `.bats` file under `test/` (searched
   recursively, in the working tree, so untracked tests count) whose text
@@ -445,11 +461,13 @@ directory is not found, since git lists no path below one:
 - the whole suite runs instead when any qualifying file passed to `run-bats`
   is one of:
   - a `.bats` file under `test/` that no longer exists (deleted or renamed);
-  - any other file under `test/`, such as `test/test_helper.bash`;
+  - a test helper under `test/` that no `.bats` file loads;
   - a `.bats` file outside `test/`;
   - `src/.pre-commit-config.yaml`;
   - a file outside the repository;
-  - a file that maps to no bats file by the first two rules above.
+  - a file outside `test/` that maps to no bats file by its own
+    `test/<basename without its last extension>.bats` or a test containing
+    its basename (the "any other file" rule above).
 
 A `.bats` file under `test/` that checks the repository as a whole, rather
 than the scripts it names, can opt in to every narrowed run with a whole line
