@@ -175,6 +175,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - install --system makes hooks/scripts a+rx and dies naming an untraversable directory (#267)
 - check-ignored-files excludes only files named exactly .gitignore, not paths containing it (#253)
 - ensure_root_pipx installs pipx for root when only the caller has it (#291)
+- run-bats: run only the bats files that load a staged test helper instead of the whole suite (#350)
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
