@@ -243,6 +243,16 @@ repos:
         language: system
         files: \.(props|targets|csproj|slnx)$
 
+      # BIND zone files: *.db files starting with $ORIGIN or $TTL are checked
+      # with named-checkzone (optional) and the bundled check-zone-names linter.
+      # require_serial: true so the staged zone files are checked together.
+      - id: check-zone-files
+        name: check-zone-files
+        entry: check-zone-files
+        language: system
+        files: \.db$
+        require_serial: true
+
       # ── VALIDATE_GITHUB_ACTIONS: workflows ───────────────────────────────
       # require_serial: true avoids sharding shellcheck invocations (which
       # actionlint shells out to per embedded `run:` script) across concurrent

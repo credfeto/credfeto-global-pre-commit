@@ -88,6 +88,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Pre-commit hook rejects staged files with non-ASCII names (#249)
 - Add acceptance test that die in lib/common.sh writes to stderr, not stdout (#265)
 - verify-install fails install and CI when a system hook's command is not an executable on PATH (#304)
+- Check BIND zone files with named-checkzone and the zone linter (#334)
 
 ### Fixed
 - Slow build share warning applies only when the build took SLOW_BUILD_SHARE_MIN_BUILD_SECONDS+ (#308)

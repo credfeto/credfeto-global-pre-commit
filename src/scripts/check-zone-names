@@ -1,0 +1,235 @@
+#!/usr/bin/env python3
+# Vendored from credfeto/credfeto-dns scripts/check-zone-names at commit
+# 571910fc432e60fd30299d4542a6bd28ddca3504; keep in step with that file
+# rather than editing it here. Run through check-zone-files, which passes
+# --zones a directory holding only the staged zone files.
+"""Fail if a zone holds a name that belongs in a sub-zone.
+
+Four rules:
+
+1. A forward zone's owner names are single labels below the zone. A name
+   such as nas-01.storage in lan. belongs in its own zone (storage.lan.).
+2. When a host in a sub-zone (dns-06.dns.lan.) also has a flat name in the
+   parent zone (dns-06.lan.), the flat name is exactly one CNAME to the
+   sub-zone name and nothing else.
+3. A name with a CNAME has exactly one CNAME and no other records. That
+   is what lets scripts/sync-zones import each file into an emptied zone
+   (Technitium refuses a CNAME next to any other record).
+4. A sink zone (EMPTY_ZONES, e.g. internal.) holds only its SOA and NS
+   records at the apex. It exists so the local servers answer NXDOMAIN
+   for every name under it instead of forwarding them upstream; any
+   record in it would answer instead.
+"""
+
+# The executable name uses kebab-case like the other scripts/ entry points.
+# pylint: disable=invalid-name
+
+from argparse import ArgumentParser
+
+from zone_files import is_reverse_zone, run_check
+
+ADDRESS_TYPES = frozenset({"A", "AAAA"})
+# Zones that must hold nothing but their apex SOA and NS (rule 4).
+EMPTY_ZONES = frozenset({"internal"})
+EMPTY_ZONE_TYPES = frozenset({"SOA", "NS"})
+NAME = "check-zone-names"
+
+
+def is_below(name, zone_name):
+    """Whether name is strictly below zone_name."""
+    return name.endswith(f".{zone_name}")
+
+
+def relative_labels(owner, zone_name):
+    """The owner's labels below the zone, or None if it is outside it."""
+    if owner == zone_name:
+        return []
+    if not is_below(owner, zone_name):
+        return None
+    return owner[: -len(zone_name) - 1].split(".")
+
+
+def host_labels(labels):
+    """The labels left once leading _service/_attribute labels are dropped.
+
+    Names such as _sip._tcp or _acme-challenge.www are records about a
+    name, not separate hosts, so only what follows the underscore labels
+    counts towards the single-label rule.
+    """
+    index = 0
+    while index < len(labels) and labels[index].startswith("_"):
+        index += 1
+    return labels[index:]
+
+
+def location(zone, record):
+    """The file:line prefix for a message about a record."""
+    return f"{zone.path}:{record.line}"
+
+
+def multi_label_errors(zones):
+    """Report forward-zone owners that are more than one label deep."""
+    errors = []
+    for zone in zones:
+        if is_reverse_zone(zone):
+            continue
+        reported = set()
+        for record in zone.records:
+            labels = relative_labels(record.owner, zone.name)
+            if labels is None:
+                errors.append(
+                    f"{location(zone, record)}: {record.owner} is outside "
+                    f"the {zone.name} zone; move it to its own zone file"
+                )
+                continue
+            labels = host_labels(labels)
+            if len(labels) < 2 or record.owner in reported:
+                continue
+            reported.add(record.owner)
+            sub_zone = ".".join(labels[1:]) + f".{zone.name}"
+            errors.append(
+                f"{location(zone, record)}: {record.owner} is a multi-label "
+                f"name in the {zone.name} zone; move it to the {sub_zone} "
+                f"zone (zones/{sub_zone[:-1]}.db) as {labels[0]}"
+            )
+    return errors
+
+
+def parent_zone(zone, zones):
+    """The nearest loaded zone that zone is strictly below, if any."""
+    parents = [other for other in zones if is_below(zone.name, other.name)]
+    return max(parents, key=lambda other: len(other.name), default=None)
+
+
+def sub_zone_hosts(zone):
+    """The single-label owners in zone that have A/AAAA records."""
+    hosts = []
+    for record in zone.records:
+        labels = relative_labels(record.owner, zone.name)
+        if record.rtype not in ADDRESS_TYPES or labels is None:
+            continue
+        if len(labels) == 1 and record.owner not in hosts:
+            hosts.append(record.owner)
+    return hosts
+
+
+def records_at(zone, owner):
+    """Every record in zone owned by owner."""
+    return [record for record in zone.records if record.owner == owner]
+
+
+def flat_alias_error(parent, zone, host):
+    """The message for a flat parent name that is not a CNAME to host."""
+    label = host[: -len(zone.name) - 1]
+    flat = f"{label}.{parent.name}"
+    records = records_at(parent, flat)
+    if not records:
+        return None
+    if len(records) == 1 and records[0].rtype == "CNAME":
+        if records[0].data == host:
+            return None
+    types = ", ".join(sorted({record.rtype for record in records}))
+    return (
+        f"{location(parent, records[0])}: {flat} has {types} but {host} is "
+        f"a host in {zone.path}; replace every {flat} record with exactly "
+        f"'{label} IN CNAME {host}'"
+    )
+
+
+def flat_alias_errors(zones):
+    """Report flat parent names for sub-zone hosts that are not CNAMEs."""
+    errors = []
+    for zone in zones:
+        if is_reverse_zone(zone):
+            continue
+        parent = parent_zone(zone, zones)
+        if parent is None:
+            continue
+        for host in sub_zone_hosts(zone):
+            error = flat_alias_error(parent, zone, host)
+            if error:
+                errors.append(error)
+    return errors
+
+
+def cname_conflict_errors(zones):
+    """Report CNAME names that hold another CNAME or any other record."""
+    errors = []
+    for zone in zones:
+        owners = []
+        for record in zone.records:
+            if record.rtype == "CNAME" and record.owner not in owners:
+                owners.append(record.owner)
+        for owner in owners:
+            records = records_at(zone, owner)
+            if len(records) == 1:
+                continue
+            types = ", ".join(sorted({record.rtype for record in records}))
+            errors.append(
+                f"{location(zone, records[0])}: {owner} has {types}; a "
+                f"CNAME name holds exactly one CNAME and nothing else"
+            )
+    return errors
+
+
+def empty_zone_errors(zones):
+    """Report any record in a sink zone other than the apex SOA and NS."""
+    errors = []
+    for zone in zones:
+        name = zone.name.rstrip(".")
+        if name not in EMPTY_ZONES:
+            continue
+        for record in zone.records:
+            at_apex = record.owner.rstrip(".") == name
+            if at_apex and record.rtype in EMPTY_ZONE_TYPES:
+                continue
+            errors.append(
+                f"{location(zone, record)}: {record.owner} {record.rtype} "
+                f"in {name}.: this zone must stay empty (SOA and NS only) "
+                f"so every name under it gets NXDOMAIN locally"
+            )
+    return errors
+
+
+def error_location(error):
+    """The file:line prefix of an error message."""
+    return error.split(": ", 1)[0]
+
+
+def check_zones(zones):
+    """Return a message for each misplaced, non-CNAME or mixed name.
+
+    A flat alias that rule 2 already reports is not reported again by
+    rule 3.
+    """
+    aliases = flat_alias_errors(zones)
+    reported = {error_location(error) for error in aliases}
+    conflicts = [
+        error
+        for error in cname_conflict_errors(zones)
+        if error_location(error) not in reported
+    ]
+    return (
+        multi_label_errors(zones)
+        + aliases
+        + conflicts
+        + empty_zone_errors(zones)
+    )
+
+
+def main(argv=None, streams=None):
+    """Command line entry point; returns the process exit code."""
+    description = (
+        "Check that every forward-zone owner is a single label (sub-zone "
+        "names live in their own zone), that a parent-zone name for a "
+        "sub-zone host is only a CNAME to the sub-zone name, and that a "
+        "CNAME name holds nothing else, and that sink zones such as "
+        "internal. hold only SOA and NS."
+    )
+    parser = ArgumentParser(prog=NAME, description=description)
+    success = "every name is in its own zone"
+    return run_check(parser, check_zones, success, argv, streams)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

@@ -359,6 +359,19 @@ is `1` for lint findings and `2` when a file could not be checked.
 | Dependency vulnerabilities | `trivy fs --scanners vuln` | `package-lock.json`, `packages.lock.json`, `go.sum`, `requirements*.txt`, `Gemfile.lock`, `poetry.lock`, `Pipfile.lock` |
 | Compose volume mount mode typos (e.g. `:r` instead of `:ro`) | `check-compose-volumes` (bundled, no external tool) | `docker-compose*.yml/yaml`, `compose*.yml/yaml` |
 | Backslash used as a path separator in MSBuild files | `check-msbuild-path-separator` (bundled, no external tool) | `*.props`, `*.targets`, `*.csproj`, `*.slnx` |
+| BIND zone file syntax, and names that belong in a sub-zone | `check-zone-files`: `named-checkzone` (optional) plus the bundled `check-zone-names` linter (needs `python3`) | `*.db` whose first line that is not blank or a `;` comment is `$ORIGIN` or `$TTL` |
+
+`check-zone-files` takes each zone's name from its `$ORIGIN`, or else from its
+file name minus `.db`. `named-checkzone` (from `bind9-utils` on Debian, `bind`
+on Arch) is optional and the install scripts do not install it: when it is not
+on PATH the hook prints a notice, skips the syntax check and still runs
+`check-zone-names`. That linter is vendored from
+[credfeto-dns](https://github.com/credfeto/credfeto-dns) (`scripts/check-zone-names`
+and `scripts/zone_files.py`; the commit is recorded in each file's header) and
+checks the zone files staged in each directory together: forward-zone owners
+are single labels, a parent-zone name for a sub-zone host is exactly one
+CNAME to it, a CNAME name holds nothing else, and the `internal.` sink zone
+holds only its SOA and NS records.
 
 `trivy`'s secret scanner is deliberately not enabled, because it would duplicate the
 verified-only `trufflehog` check above with noisier, unverified findings.

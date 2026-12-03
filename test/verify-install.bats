@@ -228,7 +228,7 @@ TWO_HOOKS_CONFIG='repos:
 
     [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
     local _hook
-    for _hook in shellcheck shellcheck-libraries check-compose-volumes check-msbuild-path-separator pylint stylelint eslint bats; do
+    for _hook in shellcheck shellcheck-libraries check-compose-volumes check-msbuild-path-separator check-zone-files pylint stylelint eslint bats; do
         [[ "${output}" != *"hook ${_hook}:"* ]] || fail_with_run_output "${status}" "${output}" "no problem for ${_hook}"
     done
     [[ "${output}" == *"hook trufflehog: trufflehog not found on PATH"* ]]
