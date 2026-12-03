@@ -67,7 +67,7 @@ Tested on Ubuntu 22.04 LTS and Debian 12 (Bookworm).
 
 | Source | Packages |
 | -------- | ---------- |
-| `apt` | `git`, `bats`, `pre-commit`, `shellcheck`, `yamllint`, `python3-flake8`, `python3-venv`, `libxml2-utils`, `curl`, `gpg`, `pipx`, `parallel`, `xz-utils` |
+| `apt` | `git`, `bats`, `pre-commit`, `shellcheck`, `yamllint`, `flake8`, `python3-venv`, `libxml2-utils`, `curl`, `gpg`, `pipx`, `parallel`, `xz-utils` |
 | `apt` (fallback: shared `pipx`) | `ansible-lint`, `python3-pylint` (`pylint` from `pipx`), installed via `pipx` on releases where the `apt` package is unavailable |
 | GitHub releases | `hadolint`, `dotenv-linter`, `trufflehog`, `trivy` (downloaded to `/usr/local/bin`) |
 | GitHub releases (shared, see below) | `actionlint`, checksum-verified and installed to `/usr/local/bin` |
@@ -159,6 +159,7 @@ shared location such as `/opt` and run `./install --system` from there.
    - With `--system`: a `pipx` tool (`pre-commit-hooks`, `sqlfluff`, `cfn-lint`, `pylint`, `ansible-lint`) found only under `$HOME`, or whose shared `/opt/pipx` venv other users cannot read, is marked as failing, because other users cannot run it
    - With `--system`: an npm tool (`markdownlint`, `eslint`, `stylelint`) found only under `$HOME`, whose shared `/usr/local/lib/node_modules` package other users cannot read, or whose `node` is only under `$HOME` or not executable by other users, is marked as failing for the same reason
    - With `--system`: `pre-commit`, `yamllint`, `flake8`, `actionlint` and `cscleanup` found only under `$HOME`, or whose shared copy other users cannot run, are marked as failing for the same reason
+7. Run `src/scripts/verify-install`, and fail when any `language: system` hook's command cannot run (see [Verify the install](#verify-the-install))
 
 `pre-commit` must be installed for linting to run. Install it shared for every user with
 `pipx`, as described above:
@@ -183,8 +184,9 @@ prints what's missing and exact install commands.
 System tools required for full coverage: `pre-commit-hooks` (pip), `shellcheck`,
 `yamllint`, `flake8`, `markdownlint`, `ansible-lint`, `hadolint`, `actionlint`,
 `pylint`, `stylelint`, `dotenv-linter`, `eslint`, `xmllint`,
-`trufflehog`, `trivy`, `sqlfluff`, `cfn-lint`. Anything missing → that hook is
-silently skipped (with a warning at install time).
+`trufflehog`, `trivy`, `sqlfluff`, `cfn-lint`. `install` fails when a
+`language: system` hook's command is missing (see
+[Verify the install](#verify-the-install)).
 
 Example output:
 
@@ -229,7 +231,20 @@ git pull
 ```sh
 git config --global core.hooksPath
 # should print the hooks directory path
+src/scripts/verify-install
+# should print that every system hook command resolves to an executable
 ```
+
+`src/scripts/verify-install` checks that every `language: system` hook in
+`src/.pre-commit-config.yaml` can run: the first word of the hook's `entry` must
+name an executable file on `PATH`, with `src/scripts` searched first, as the
+hook does itself. An entry containing `/` is a path, not a command looked up on
+`PATH`, so it is not checked. It lists every hook whose command is missing or
+not executable and exits non-zero, so a missing tool, or a wrapper deleted
+while a hook still names it, fails here rather than on the first commit that
+triggers the hook. `install` runs it last and fails when it fails. Images and
+installs that build on this repository run it instead of keeping their own list
+of wrappers to check.
 
 ---
 
@@ -706,6 +721,7 @@ system package manager rather than `pre-commit autoupdate`.
 | `scripts/run-shellcheck` | Wrapper for shellcheck that checks each file in its own shellcheck process under a memory and a time cap (see [shellcheck memory and time caps](#shellcheck-memory-and-time-caps)) |
 | `scripts/run-shellcheck-libraries` | Wrapper for shellcheck that lints extensionless, shebang-less shell libraries whose first line is a `# shellcheck shell=...` directive, through `run-shellcheck` |
 | `scripts/run-bats` | Wrapper for bats, runs the `test/` files the staged files affect, or the whole suite when they cannot be narrowed down (see [Bats test selection](#bats-test-selection-run-bats)), then lists the slowest tests (see [Slow tests and slow build parts](#slow-tests-and-slow-build-parts)) |
+| `scripts/verify-install` | Local addition, fails naming every `language: system` hook whose command is not an executable on `PATH` (with `src/scripts` searched first); `install` runs it last (see [Verify the install](#verify-the-install)) |
 | `scripts/run-pylint` | Wrapper for pylint, runs it from a cached venv layered on the system pylint when the repo declares Python dependencies (`requirements.txt` or `pyproject.toml`) so the repo's own imports resolve, otherwise runs system pylint directly |
 | `scripts/lib/dotnet-tool.sh` | Local addition, finds and runs the dotnet tools the hook and `buildcheck`, `buildtest` and `check-changelog` use: from a local tool manifest found from the working directory (run as `dotnet <command>`), else a global install on `PATH` (run as `<command>`), else a global install in `$HOME/.dotnet/tools`, failing with a not installed error otherwise. The method found is exported as `DOTNET_TOOL_RUN_<COMMAND>` (the command upper-cased, other characters as `_`), so the scripts the hook runs reuse it without looking the tool up again |
 

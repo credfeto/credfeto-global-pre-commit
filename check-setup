@@ -469,7 +469,7 @@ if [ -n "$MISSING_SYSTEM" ]; then
     $PRE_COMMIT_HOOKS_OK || echo "  pre-commit-hooks: $(shared_pipx_hint pre-commit-hooks)  # provides ~20 individual check-* / end-of-file-fixer / etc. bins"
     has shellcheck    || echo "  shellcheck:     apt install shellcheck  # or brew install shellcheck"
     $YAMLLINT_OK      || echo "  yamllint:       $(shared_pipx_hint yamllint)  # or apt install yamllint"
-    $FLAKE8_OK        || echo "  flake8:         $(shared_pipx_hint flake8)  # or apt install python3-flake8"
+    $FLAKE8_OK        || echo "  flake8:         $(shared_pipx_hint flake8)  # or apt install flake8"
     $MARKDOWNLINT_OK  || echo "  markdownlint:   $(shared_npm_hint markdownlint-cli)"
     $ANSIBLE_LINT_OK  || echo "  ansible-lint:   $(shared_pipx_hint ansible-lint)  # or apt install ansible-lint"
     has trufflehog    || echo "  trufflehog:     curl -sSfL https://raw.githubusercontent.com/trufflesecurity/trufflehog/main/scripts/install.sh | sh -s -- -b /usr/local/bin"

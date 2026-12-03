@@ -141,6 +141,7 @@ make_executable \
     "$SCRIPTS_DIR/run-pylint" \
     "$SCRIPTS_DIR/run-shellcheck" \
     "$SCRIPTS_DIR/run-shellcheck-libraries" \
+    "$SCRIPTS_DIR/verify-install" \
     "$REPO_DIR/check-setup" \
     "$REPO_DIR/acceptance-test" \
     "$REPO_DIR/install-deps-arch" \
@@ -299,8 +300,8 @@ SYSTEM_BIN_DIR="${SYSTEM_BIN_DIR_TEST_OVERRIDE:-/usr/local/bin}"
 # Go tools are installed to $GOPATH/bin, which may not be on PATH. A --system
 # install copies them rather than linking, because a link into the installing
 # user's home directory is unreadable for every other user.
-# A failed copy only warns, because composite-action-lint is optional and
-# core.hooksPath is already set: check-setup then reports it missing.
+# A failed copy only warns here, because core.hooksPath is already set:
+# verify-install below then fails the install, naming the missing tool.
 if command -v go > /dev/null 2>&1; then
     _gobin="$(go env GOPATH)/bin"
     if [ -f "$_gobin/composite-action-lint" ]; then
@@ -315,12 +316,16 @@ fi
 
 # ── Report setup status ───────────────────────────────────────────────────────
 # Validates the pre-commit config and reports which checks/tools are available.
-# check-setup exits non-zero when tools are missing, but install itself succeeds
-# regardless: all listed tools are optional linters; the hooks still run without
-# them (they are skipped per file type).  Run ./check-setup independently to
-# verify a complete setup.
+# The report is advisory: check-setup's exit status is ignored, and the
+# verify-install step below decides whether the install succeeded.
 if $SYSTEM_INSTALL; then
     "$REPO_DIR/check-setup" --system || true
 else
     "$REPO_DIR/check-setup" || true
 fi
+
+# ── Verify every system hook can run ──────────────────────────────────────────
+# Every language: system hook's command must resolve to an executable, so a
+# missing tool or a deleted or non-executable wrapper fails the install now
+# rather than the first commit that triggers the hook.
+"$SCRIPTS_DIR/verify-install" || die "Some pre-commit hooks cannot run; install the tools listed above and re-run install"

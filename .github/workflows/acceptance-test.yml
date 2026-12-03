@@ -1,4 +1,4 @@
---- # Checkout, install deps + hooks, run acceptance tests, always clean up global hooks
+--- # Checkout, install deps + hooks and verify every hook can run, run acceptance tests, always clean up global hooks
 name: "Acceptance Tests"
 on:
   pull_request:
@@ -47,10 +47,10 @@ jobs:
 
       - name: "Install"
         shell: bash
-        # check-setup (run last by install) exits non-zero when an optional tool
-        # is missing on the runner; the hooks are still installed, so don't fail
-        # the step on it; the acceptance tests below are the real gate.
-        run: ./install || true
+        # install ends by running src/scripts/verify-install, so the step fails
+        # when any language: system hook's command is missing from the runner
+        # or a wrapper it names is missing or not executable.
+        run: ./install
 
       - name: "Run Acceptance Tests"
         shell: bash
