@@ -152,7 +152,7 @@ shared location such as `/opt` and run `./install --system` from there.
    - With `--system`: the files are made readable and executable by all users (`chmod a+rx`, retried with `sudo` when refused) rather than only `+x`, which a restrictive `umask` masks; then every directory from `src/hooks` up to `/` is checked as above
 2. Auto-detect the platform and run `install-deps-arch` or `install-deps-debian`
 3. Run `git config --global core.hooksPath <hooks-dir>` (`git config --system` with `--system`)
-4. Symlink the `run-eslint`, `run-stylelint`, `run-bats`, and `run-pylint` wrapper scripts to `~/.local/bin` (not required for the hook, which puts `src/scripts` on `PATH` itself), remove a `run-psscriptanalyzer` symlink left there by an earlier install, and symlink `composite-action-lint` there too if it is built in the Go bin directory (`$(go env GOPATH)/bin`)
+4. Symlink the `run-eslint`, `run-stylelint`, `run-bats`, and `run-pylint` wrapper scripts to `~/.local/bin` (not required for the hook, which puts `src/scripts` on `PATH` itself), remove a `run-psscriptanalyzer` symlink left there by an earlier install, and symlink `composite-action-lint` there too if it is built in the Go bin directory (`$(go env GOBIN)` when set, otherwise `bin` under the first `$(go env GOPATH)` entry; if `go env` fails, install warns and skips it)
    - With `--system`: no `run-*` links are created, and `composite-action-lint` is copied into `/usr/local/bin` with mode `0755` rather than linked, so every user can run it
 5. Validate the `.pre-commit-config.yaml` schema (no managed environments to install, because every hook is `language: system`)
 6. Print a status table of every check showing which are active and which need a system tool installed

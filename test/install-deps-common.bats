@@ -32,10 +32,16 @@ setup() {
 
     cat > "${FAKE_BIN}/go" <<'EOF'
 #!/bin/sh
-if [ "$*" = "env GOPATH" ]; then
-    printf '%s\n' "$FAKE_GOPATH"
-    exit 0
-fi
+case "$*" in
+    "env GOBIN")
+        printf '%s\n' "${FAKE_GOBIN:-}"
+        exit 0
+        ;;
+    "env GOPATH")
+        printf '%s\n' "$FAKE_GOPATH"
+        exit 0
+        ;;
+esac
 printf 'go %s\n' "$*" >> "$CALL_LOG"
 [ -z "${FAKE_GO_FAIL:-}" ] || exit 1
 EOF
@@ -555,9 +561,28 @@ node_temp_removed() {
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     [[ "${stderr}" == *"warning: ${FAKE_GOPATH}/bin is not on PATH: add it to PATH in your shell profile"* ]]
-    [[ "${stderr}" == *"export PATH=\"\$(go env GOPATH)/bin:\$PATH\""* ]]
+    [[ "${stderr}" == *"export PATH=\"${FAKE_GOPATH}/bin:\$PATH\""* ]]
     [[ "${stderr}" != *"./install"* ]]
     [[ "${output}" != *"warning:"* ]]
+}
+
+@test "install_composite_action_lint checks GOBIN rather than GOPATH when GOBIN is set" {
+    local _gobin="${BATS_TEST_TMPDIR}/gobin"
+
+    FAKE_GOBIN="${_gobin}" run_helper --separate-stderr install_composite_action_lint "${FAKE_GOPATH}/bin"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "${stderr}" == *"warning: ${_gobin} is not on PATH"* ]]
+}
+
+@test "install_composite_action_lint checks the first GOPATH entry's bin directory" {
+    local _first_bin="${FAKE_GOPATH}/bin"
+    FAKE_GOPATH="${FAKE_GOPATH}:${BATS_TEST_TMPDIR}/second-gopath"
+
+    run_helper --separate-stderr install_composite_action_lint "${_first_bin}"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "${stderr}" != *"warning:"* ]]
 }
 
 @test "install_cscleanup creates the HOME tool manifest and installs cscleanup locally when it is missing" {

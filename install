@@ -299,14 +299,29 @@ fi
 # write into the real /usr/local/bin; never set it in production shells.
 SYSTEM_BIN_DIR="${SYSTEM_BIN_DIR_TEST_OVERRIDE:-/usr/local/bin}"
 
-# Go tools are installed to $GOPATH/bin, which may not be on PATH. A --system
-# install copies them rather than linking, because a link into the installing
-# user's home directory is unreadable for every other user.
-# A failed copy only warns here, because core.hooksPath is already set:
-# verify-install below then fails the install, naming the missing tool.
+# Prints the directory go install writes tools to: GOBIN when set, otherwise
+# the bin directory of the first GOPATH entry. Fails when go env cannot say.
+go_bin_dir() {
+    _go_env_gobin="$(go env GOBIN)" || return 1
+    if [ -n "$_go_env_gobin" ]; then
+        printf '%s\n' "$_go_env_gobin"
+        return 0
+    fi
+    _go_env_gopath="$(go env GOPATH)" || return 1
+    _go_env_gopath="${_go_env_gopath%%:*}"
+    [ -n "$_go_env_gopath" ] || return 1
+    printf '%s/bin\n' "$_go_env_gopath"
+}
+
+# Go tools are installed to Go's bin directory, which may not be on PATH. A
+# --system install copies them rather than linking, because a link into the
+# installing user's home directory is unreadable for every other user.
+# A failed lookup or copy only warns here, because core.hooksPath is already
+# set: verify-install below then fails the install, naming the missing tool.
 if command -v go > /dev/null 2>&1; then
-    _gobin="$(go env GOPATH)/bin"
-    if [ -f "$_gobin/composite-action-lint" ]; then
+    if ! _gobin="$(go_bin_dir)"; then
+        warn "Could not find Go's bin directory with go env; skipping composite-action-lint"
+    elif [ -f "$_gobin/composite-action-lint" ]; then
         if $SYSTEM_INSTALL; then
             sudo install -m 0755 "$_gobin/composite-action-lint" "$SYSTEM_BIN_DIR/composite-action-lint" \
                 || warn "Failed to install $_gobin/composite-action-lint into $SYSTEM_BIN_DIR"

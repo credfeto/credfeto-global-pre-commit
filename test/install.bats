@@ -136,13 +136,18 @@ EOF
 
     # Stands in for the host's go, which is often on TEST_PATH, so no test
     # depends on the host's Go bin directory. Its GOPATH has no tools until a
-    # test adds one.
+    # test adds one. GOBIN is unset unless a test sets FAKE_GOBIN, and every
+    # go env call fails when FAKE_GO_ENV_FAIL is set.
     export FAKE_GOPATH="${BATS_TEST_TMPDIR}/gopath"
     mkdir -p "${FAKE_GOPATH}/bin"
     cat > "${FAKE_BIN}/go" <<'EOF'
 #!/bin/sh
-[ "$*" = "env GOPATH" ] || exit 2
-printf '%s\n' "$FAKE_GOPATH"
+[ -z "${FAKE_GO_ENV_FAIL:-}" ] || exit 1
+case "$*" in
+    "env GOBIN") printf '%s\n' "${FAKE_GOBIN:-}" ;;
+    "env GOPATH") printf '%s\n' "$FAKE_GOPATH" ;;
+    *) exit 2 ;;
+esac
 EOF
     chmod +x "${FAKE_BIN}/go"
 
@@ -729,6 +734,68 @@ add_fake_composite_action_lint() {
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     [ "$(readlink "${BATS_TEST_TMPDIR}/home/.local/bin/composite-action-lint")" = "${FAKE_GOPATH}/bin/composite-action-lint" ]
+}
+
+@test "per-user install links composite-action-lint from GOBIN when it is set" {
+    local _gobin="${BATS_TEST_TMPDIR}/gobin"
+    mkdir -p "${_gobin}"
+    printf '#!/bin/sh\nexit 0\n' > "${_gobin}/composite-action-lint"
+    chmod 0700 "${_gobin}/composite-action-lint"
+    add_fake_composite_action_lint
+
+    run_user_install FAKE_GOBIN="${_gobin}"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [ "$(readlink "${BATS_TEST_TMPDIR}/home/.local/bin/composite-action-lint")" = "${_gobin}/composite-action-lint" ]
+}
+
+@test "per-user install links composite-action-lint from the first GOPATH entry" {
+    add_fake_composite_action_lint
+
+    run_user_install FAKE_GOPATH="${FAKE_GOPATH}:${BATS_TEST_TMPDIR}/second-gopath"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [ "$(readlink "${BATS_TEST_TMPDIR}/home/.local/bin/composite-action-lint")" = "${FAKE_GOPATH}/bin/composite-action-lint" ]
+}
+
+@test "per-user install warns and carries on to check-setup when go env fails" {
+    local _check_setup_marker="${BATS_TEST_TMPDIR}/check-setup.ran"
+    add_fake_composite_action_lint
+    printf '#!/bin/sh\n: > "%s"\n' "${_check_setup_marker}" > "${STAGE}/check-setup"
+
+    run_user_install FAKE_GO_ENV_FAIL=1
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "${output}" == *"warning: Could not find Go's bin directory with go env; skipping composite-action-lint"* ]]
+    [ ! -e "${BATS_TEST_TMPDIR}/home/.local/bin/composite-action-lint" ]
+    [ ! -L "${BATS_TEST_TMPDIR}/home/.local/bin/composite-action-lint" ]
+    [ -e "${_check_setup_marker}" ]
+}
+
+@test "per-user install warns and links nothing when go env reports neither GOBIN nor GOPATH" {
+    add_fake_composite_action_lint
+
+    run_user_install FAKE_GOPATH=
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "${output}" == *"warning: Could not find Go's bin directory with go env; skipping composite-action-lint"* ]]
+    [ ! -e "${BATS_TEST_TMPDIR}/home/.local/bin/composite-action-lint" ]
+    [ ! -L "${BATS_TEST_TMPDIR}/home/.local/bin/composite-action-lint" ]
+}
+
+@test "system install warns and installs nothing when go env fails" {
+    local _sudo_log="${BATS_TEST_TMPDIR}/sudo.log"
+    : > "${_sudo_log}"
+    add_fake_composite_action_lint
+
+    run_system_install FAKE_SUDO_LOG="${_sudo_log}" FAKE_GO_ENV_FAIL=1
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "${output}" == *"warning: Could not find Go's bin directory with go env; skipping composite-action-lint"* ]]
+    system_config_has_hooks_path
+    # Exit 1 is no match; a missing or unreadable log exits 2 and fails.
+    run -1 grep -q '^install ' "${_sudo_log}"
+    [ -z "$(ls -A "${SYSTEM_BIN_DIR_TEST_OVERRIDE}")" ]
 }
 
 @test "system install copies composite-action-lint into the system bin directory with mode 0755" {
