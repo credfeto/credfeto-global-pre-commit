@@ -178,6 +178,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - ensure_root_pipx installs pipx for root when only the caller has it (#291)
 - run-bats: run only the bats files that load a staged test helper instead of the whole suite (#350)
 - install no longer exits silently when go env GOPATH fails; honours GOBIN (#282)
+- install makes check-compose-volumes executable (#283)
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
