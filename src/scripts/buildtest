@@ -255,7 +255,7 @@ COMPAT_CHANGED=$(find "$SOURCE_DIR" -name "ApiCompatSuppressions.xml" 2>/dev/nul
     git ls-files --others --exclude-standard -z -- "$f" 2>/dev/null
 done | tr '\000' '\n')
 if [ -n "$COMPAT_CHANGED" ]; then
-    die "ApiCompatSuppressions.xml was created or modified by the build; review, stage and commit it explicitly:$(printf '\n  %s' "$COMPAT_CHANGED")"
+    die "ApiCompatSuppressions.xml was created or modified by the build; review, stage and commit it explicitly:$(printf '\n'; printf '%s\n' "$COMPAT_CHANGED" | sed 's/^/  /')"
 fi
 
 if "$DACPAC_ONLY_SCRIPT" "$SOURCE_DIR"; then
