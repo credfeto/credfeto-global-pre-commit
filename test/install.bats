@@ -941,3 +941,13 @@ non_comment_lines() {
     run grep -Ew 'paru|yay|makepkg' <<< "${_code}"
     [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
 }
+
+@test "install lists every executable entry point in src/scripts for make_executable" {
+    local _file _name
+    for _file in "${REPO_DIR}"/src/scripts/*; do
+        [ -f "${_file}" ] && [ -x "${_file}" ] || continue
+        _name="$(basename "${_file}")"
+        run grep -F "\"\$SCRIPTS_DIR/${_name}\"" "${REPO_DIR}/install"
+        [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    done
+}
