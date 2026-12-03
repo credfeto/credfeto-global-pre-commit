@@ -300,13 +300,21 @@ install_composite_action_lint() {
         go install github.com/bettermarks/composite-action-lint/cmd/composite-action-lint@latest \
             || die "failed to install composite-action-lint"
     fi
-    local gobin
-    gobin="$(go env GOPATH)/bin" || die "failed to read GOPATH from go"
+    # go install writes to GOBIN when set, otherwise to the bin directory of
+    # the first GOPATH entry.
+    local gobin gopath
+    gobin="$(go env GOBIN)" || die "failed to read GOBIN from go"
+    if [ -z "$gobin" ]; then
+        gopath="$(go env GOPATH)" || die "failed to read GOPATH from go"
+        gopath="${gopath%%:*}"
+        [ -n "$gopath" ] || die "go reported an empty GOPATH"
+        gobin="$gopath/bin"
+    fi
     case ":$PATH:" in
         *":$gobin:"*) ;;
         *)
             warn "$gobin is not on PATH: add it to PATH in your shell profile (e.g. ~/.bashrc):
-  export PATH=\"\$(go env GOPATH)/bin:\$PATH\""
+  export PATH=\"$gobin:\$PATH\""
             ;;
     esac
 }
