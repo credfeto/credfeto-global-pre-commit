@@ -26,7 +26,7 @@ is_valid_mode() {
 VIOLATIONS=""
 
 for FILE in "$@"; do
-    CANDIDATES=$(grep -nE '^[[:space:]]*-[[:space:]]*"?[^":[:space:]]+:/[^":[:space:]]+:[A-Za-z][A-Za-z,]*"?[[:space:]]*$' "$FILE") || continue
+    CANDIDATES=$(grep -nE -e '^[[:space:]]*-[[:space:]]*"?[^":[:space:]]+:/[^":[:space:]]+:[A-Za-z][A-Za-z,]*"?[[:space:]]*$' -- "$FILE") || continue
 
     while IFS= read -r ENTRY; do
         [ -z "$ENTRY" ] && continue
