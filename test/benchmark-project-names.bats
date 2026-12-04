@@ -357,6 +357,40 @@ run_check() {
     [[ "${output}" == *'src/My Bench/Bench.csproj: project name Bench is not'* ]]
 }
 
+@test "a misnamed project whose path starts with a dash is reported" {
+    local T
+    T="$(make_names_repo)"
+    write_project "${T}" -x Bench
+    write_bench_class "${T}/-x/SampleBench.cs" Bench
+    stage_all "${T}"
+    run_check "${T}" < /dev/null
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *'-x/Bench.csproj: project name Bench is not'* ]]
+}
+
+@test "a correctly named project whose path starts with a dash has its RootNamespace checked" {
+    local T
+    T="$(make_names_repo)"
+    write_project "${T}" -x/Foo.Benchmark.Tests Foo.Benchmark.Tests Bench
+    write_bench_class "${T}/-x/Foo.Benchmark.Tests/SampleBench.cs" Foo.Benchmark.Tests
+    stage_all "${T}"
+    run_check "${T}" < /dev/null
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *'-x/Foo.Benchmark.Tests/Foo.Benchmark.Tests.csproj: RootNamespace Bench is not'* ]]
+    [[ "${output}" != *'.csproj: project name'* ]]
+}
+
+@test "a misnamed project whose path starts with a dash is found from a benchmark source in a subfolder" {
+    local T
+    T="$(make_names_repo)"
+    write_project "${T}" -x Bench
+    write_bench_class "${T}/-x/Sub/SampleBench.cs" Bench
+    stage_all "${T}"
+    run_check "${T}" < /dev/null
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *'-x/Bench.csproj: project name Bench is not <Name>.Benchmark.Tests, but -x/Sub/SampleBench.cs contains benchmarks'* ]]
+}
+
 # ── hook wiring ───────────────────────────────────────────────────────────────
 
 @test "pre-commit blocks a commit of a misnamed benchmark project" {

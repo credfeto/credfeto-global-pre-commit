@@ -64,7 +64,7 @@ MARKED=$(printf '%s\n' "$CS_FILES" | tr '\n' '\000' \
 # relative to the repository root ("." for the root itself). Fails when there
 # is none.
 project_dir_of() {
-    _dir=$(dirname "$1")
+    _dir=$(dirname -- "$1")
     while :; do
         for _proj in "$_dir"/*.csproj; do
             [ -f "$_proj" ] && {
@@ -73,7 +73,7 @@ project_dir_of() {
             }
         done
         [ "$_dir" = "." ] && return 1
-        _dir=$(dirname "$_dir")
+        _dir=$(dirname -- "$_dir")
     done
 }
 
@@ -90,11 +90,11 @@ PROBLEMS=$(printf '%s\n' "$PROJECTS" | while IFS="$TAB" read -r dir example; do
     for proj in "$dir"/*.csproj; do
         [ -f "$proj" ] || continue
         proj=${proj#./}
-        name=$(basename "$proj")
+        name=$(basename -- "$proj")
         printf '%s\n' "$name" | grep -qE "$PROJECT_FILE_RE" \
             || printf '  %s: project name %s is not <Name>.Benchmark.Tests, but %s contains benchmarks\n' \
                 "$proj" "${name%.csproj}" "$example"
-        sed -n 's|.*<RootNamespace>[[:space:]]*\([^<]*[^<[:space:]]\)[[:space:]]*</RootNamespace>.*|\1|p' "$proj" \
+        sed -n -e 's|.*<RootNamespace>[[:space:]]*\([^<]*[^<[:space:]]\)[[:space:]]*</RootNamespace>.*|\1|p' -- "$proj" \
             | while IFS= read -r root_ns; do
                 # shellcheck disable=SC2016 # literal MSBuild property syntax, not a shell expansion
                 case "$root_ns" in *'$('*) continue ;; esac
