@@ -7,7 +7,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 ### Security
 - Pin GitHub Actions uses: references to commit SHA instead of tag (#193)
-- Pass `--` before file names in scripts so names starting with `-` are not parsed as options (#255)
 ### Added
 - buildtest skips benchmark tests for AI agent commits (CLAUDECODE=1), leaving them to CI (#311)
 - Pre-commit fails if a benchmark project isn't named *.Benchmark.Tests or uses another namespace #294
@@ -181,6 +180,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - install no longer exits silently when go env GOPATH fails; honours GOBIN (#282)
 - install makes check-compose-volumes executable (#283)
 - buildtest indents every ApiCompatSuppressions.xml path in its error message (#256)
+- Leading-dash file names are no longer parsed as options by scripts and the pre-commit hook (#255)
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
