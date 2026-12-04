@@ -166,6 +166,45 @@ run_zone_hook() {
     grep -Fqx 'example.com zones/Example.COM.db' "${CHECKZONE_LOG}"
 }
 
+@test "the zone name comes from the file name when the file's path starts with a dash" {
+    write_checkzone
+    local T
+    T="$(new_zone_repo)"
+    mkdir -p "${T}/-x"
+    # shellcheck disable=SC2016 # $TTL is a zone file directive, not an expansion
+    printf '$TTL 3600\n@ IN SOA ns.example.com. hostmaster.example.com. ( 1 3600 600 86400 3600 )\n@ IN NS ns.example.com.\nns IN A 192.0.2.1\n' \
+        > "${T}/-x/example.com.db"
+    git -C "${T}" add -- -x/example.com.db
+
+    # pre-commit's own --files would read the path as an option, so the hook
+    # runs on every tracked file instead.
+    run_in_hook_env "${T}" "${STUB_DIR}:${TOOLS_DIR}" \
+        pre-commit run check-zone-files --config .pre-commit-config.yaml --all-files
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    grep -Fqx 'example.com -x/example.com.db' "${CHECKZONE_LOG}"
+}
+
+@test "the same zone in two directories whose paths start with a dash is checked per directory" {
+    write_checkzone
+    local T _zone
+    T="$(new_zone_repo)"
+    mkdir -p "${T}/-x" "${T}/-y"
+    # shellcheck disable=SC2016 # $TTL is a zone file directive, not an expansion
+    _zone='$TTL 3600\n@ IN SOA ns.example.com. hostmaster.example.com. ( 1 3600 600 86400 3600 )\n@ IN NS ns.example.com.\nns IN A 192.0.2.1\n'
+    # shellcheck disable=SC2059 # the zone text is the format, for its \n escapes
+    printf "${_zone}" > "${T}/-x/example.com.db"
+    # shellcheck disable=SC2059 # the zone text is the format, for its \n escapes
+    printf "${_zone}" > "${T}/-y/example.com.db"
+    git -C "${T}" add -- -x/example.com.db -y/example.com.db
+
+    run_in_hook_env "${T}" "${STUB_DIR}:${TOOLS_DIR}" \
+        pre-commit run check-zone-files --config .pre-commit-config.yaml --all-files
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "${output}" != *"Two BIND zone files define the same zone"* ]]
+}
+
 @test "two staged files for the same zone are refused naming both" {
     write_checkzone
     local T

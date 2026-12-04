@@ -104,8 +104,8 @@ printf '%s\n' "$BENCH_PROJECTS" | sed '/^$/d' > "$BENCH_FILE"
 
 while IFS= read -r proj; do
     [ -f "$proj" ] || continue
-    proj_dir=$(dirname "$proj")
-    grep -o '<ProjectReference[^>]*>' "$proj" 2>/dev/null | while IFS= read -r tag; do
+    proj_dir=$(dirname -- "$proj")
+    grep -o -e '<ProjectReference[^>]*>' -- "$proj" 2>/dev/null | while IFS= read -r tag; do
         ref=$(printf '%s\n' "$tag" \
             | grep -oE 'Include[[:space:]]*=[[:space:]]*"[^"]*"' \
             | sed 's/.*"\(.*\)"$/\1/')

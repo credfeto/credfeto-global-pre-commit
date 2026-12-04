@@ -79,7 +79,7 @@ for FILE in "$@"; do
     if [ -n "$ORIGIN" ]; then
         ZONE=$ORIGIN
     else
-        ZONE=$(basename "$FILE" .db)
+        ZONE=$(basename -- "$FILE" .db)
     fi
     ZONE=$(printf '%s' "${ZONE%.}" | tr '[:upper:]' '[:lower:]')
     case "$ZONE" in
@@ -108,7 +108,7 @@ for FILE in "$@"; do
         fi
     fi
 
-    LINKS=$(link_dir "$(dirname "$FILE")") || {
+    LINKS=$(link_dir "$(dirname -- "$FILE")") || {
         printf '\n\033[31m✗\033[0m %s\n' "check-zone-files: could not create a link folder in $WORK_DIR" >&2
         exit 1
     }

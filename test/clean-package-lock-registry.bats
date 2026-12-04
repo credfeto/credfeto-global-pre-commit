@@ -31,6 +31,24 @@ PRIVATE_LOCK='{
     [[ "${output}" == *"package-lock.json"* ]]
 }
 
+@test "normalises and re-stages a package-lock.json whose path starts with a dash" {
+    local T
+    T="$(make_repo feature/clean-lock-dash-path-test)"
+    mkdir -p "${T}/-x"
+    printf '%s' "${PRIVATE_LOCK}" > "${T}/-x/package-lock.json"
+    git -C "${T}" add -- -x/package-lock.json
+
+    cd "${T}"
+    run "${SCRIPT}" < /dev/null
+
+    [ "${status}" -eq 0 ]
+    grep -q "registry.npmjs.org" "${T}/-x/package-lock.json"
+    run ! grep -q "npm.markridgwell.com" "${T}/-x/package-lock.json"
+    run git -C "${T}" show ":-x/package-lock.json"
+    [[ "${output}" == *"registry.npmjs.org"* ]]
+    [[ "${output}" != *"npm.markridgwell.com"* ]]
+}
+
 @test "default mode skips a tracked but unstaged package-lock.json" {
     local T
     T="$(make_repo feature/clean-lock-default-skips-test)"
