@@ -35,12 +35,15 @@ parse_all_files_mode_arg "$1"
 sed_inplace() {
     # Applies a sed substitution in-place using the correct flag for the
     # platform (GNU sed uses -i, BSD sed requires -i ''), then re-stages.
+    # The -e/-- forms stop a file name starting with - being read as an
+    # option; -e is needed too because BSD sed only accepts -- before the
+    # first operand.
     if sed --version > /dev/null 2>&1; then
-        sed -i "$1" "$2"
+        sed -i -e "$1" -- "$2"
     else
-        sed -i '' "$1" "$2"
+        sed -i '' -e "$1" -- "$2"
     fi
-    git add "$2"
+    git add -- "$2"
 }
 
 command -v sed > /dev/null 2>&1 || die "sed is not installed."
@@ -51,7 +54,7 @@ LOCK_FILES=$(git_target_files '(^|/)package-lock\.json$')
 FOUND=0
 while IFS= read -r file; do
     [ -f "$file" ] || continue
-    grep -q "npm.markridgwell.com" "$file" || continue
+    grep -q -e "npm.markridgwell.com" -- "$file" || continue
     info "Normalising registry URL in $file"
     sed_inplace "s|https://npm\.markridgwell\.com/|https://registry.npmjs.org/|g" "$file"
     FOUND=1
