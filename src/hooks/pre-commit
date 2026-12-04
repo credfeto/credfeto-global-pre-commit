@@ -769,15 +769,17 @@ if [ "$HAS_CFNLINT" -eq 1 ]; then
     # printf, not echo, for the reason given above check_files_match.
     CFN_FILES=$(printf '%s\n' "$CHECK_FILES" | grep -E '\.(yaml|yml|json|template)$' \
         | while IFS= read -r f; do
-            grep -q "AWSTemplateFormatVersion" "$f" 2>/dev/null && printf '%s\n' "$f"
+            grep -q -e "AWSTemplateFormatVersion" -- "$f" 2>/dev/null && printf '%s\n' "$f"
           done)
     if [ -n "$CFN_FILES" ]; then
         info "Detected CloudFormation changes: running cfn-lint..."
         CFN_STEP_STARTED=$(date +%s)
         # One call per template, not xargs: xargs splits names on blanks and
         # treats quotes and backslashes as its own syntax, mangling the name.
+        # The template goes after --, not as --template's value, because
+        # cfn-lint rejects an option value that starts with -.
         printf '%s\n' "$CFN_FILES" | while IFS= read -r f; do
-            cfn-lint --include-checks I --template "$f" || exit 1
+            cfn-lint --include-checks I -- "$f" || exit 1
         done || die "cfn-lint"
         timings_record cfn-lint "$(timings_seconds_since "$CFN_STEP_STARTED")s"
     fi
