@@ -46,7 +46,7 @@ cleanup() {
     [ -n "$BUILDTEST_REPORT_DIR" ] && rm -rf "$BUILDTEST_REPORT_DIR"
     [ -n "$OUTFOLDER" ] && rm -rf "$OUTFOLDER"
     print_timings
-    [ "$RESTORE" = "1" ] && git checkout "$RULESET_FILE"
+    [ "$RESTORE" = "1" ] && git checkout -- "$RULESET_FILE"
 }
 trap cleanup EXIT
 # dash runs no EXIT trap for a signal that kills it, so an interrupt exits
