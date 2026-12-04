@@ -7,7 +7,7 @@
 
 for file do
     shift
-    if head -n 1 "$file" | grep -Eq '^#[[:space:]]*shellcheck[[:space:]]+(.*[[:space:]])?shell='; then
+    if head -n 1 -- "$file" | grep -Eq '^#[[:space:]]*shellcheck[[:space:]]+(.*[[:space:]])?shell='; then
         set -- "$@" "$file"
     fi
 done
