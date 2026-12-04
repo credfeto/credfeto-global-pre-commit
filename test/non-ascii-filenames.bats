@@ -155,7 +155,7 @@ write_cfn_template() {
     write_cfn_template "${T}/st\"ock.yaml"
     git -C "${T}" add -- 'st"ock.yaml'
     run_isolated "${T}" "${_shim_dir}:${TEST_PATH}" sh "${HOOK}"
-    assert_shim_called cfn-lint '--include-checks I --template st"ock.yaml' "${status}" "${output}"
+    assert_shim_called cfn-lint '--include-checks I -- st"ock.yaml' "${status}" "${output}"
 }
 
 # As for npm above: dash's echo would read the \c in a\c.txt as "stop output"
@@ -169,7 +169,7 @@ write_cfn_template() {
     # --literal-pathspecs: a backslash in a pathspec is otherwise a glob escape.
     git -C "${T}" --literal-pathspecs add -- 'a\c.txt' stack.yaml
     run_isolated "${T}" "${_shim_dir}:${TEST_PATH}" sh "${HOOK}"
-    assert_shim_called cfn-lint "--include-checks I --template stack.yaml" "${status}" "${output}"
+    assert_shim_called cfn-lint "--include-checks I -- stack.yaml" "${status}" "${output}"
 }
 
 # xargs would split my stack.yaml on its space and read the quote in it's.yaml
@@ -185,9 +185,9 @@ write_cfn_template() {
     # --literal-pathspecs: a backslash in a pathspec is otherwise a glob escape.
     git -C "${T}" --literal-pathspecs add -- "it's.yaml" 'a\b.yaml' 'my stack.yaml'
     run_isolated "${T}" "${_shim_dir}:${TEST_PATH}" sh "${HOOK}"
-    assert_shim_called cfn-lint "--include-checks I --template it's.yaml" "${status}" "${output}"
-    assert_shim_called cfn-lint '--include-checks I --template a\b.yaml' "${status}" "${output}"
-    assert_shim_called cfn-lint "--include-checks I --template my stack.yaml" "${status}" "${output}"
+    assert_shim_called cfn-lint "--include-checks I -- it's.yaml" "${status}" "${output}"
+    assert_shim_called cfn-lint '--include-checks I -- a\b.yaml' "${status}" "${output}"
+    assert_shim_called cfn-lint "--include-checks I -- my stack.yaml" "${status}" "${output}"
 }
 
 # ── src/scripts/lib/mode-arg.sh git_target_files ─────────────────────────────
