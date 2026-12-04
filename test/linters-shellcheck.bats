@@ -132,6 +132,20 @@ greet
     [[ "${output}" == *"lib/common"* ]]
 }
 
+@test "shell library whose path starts with a dash and has a finding is rejected" {
+    require_tools shellcheck pre-commit
+    local T
+    T="$(make_repo feature/dash-path-broken-lib-test)"
+    printf '%s' "${SHELLCHECK_LIBRARIES_CONFIG}" > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/-x"
+    printf '%s' "${BROKEN_SHELL_LIBRARY}" > "${T}/-x/common"
+    git -C "${T}" add -- .pre-commit-config.yaml -x/common
+    run_hook "${T}"
+    [ "${status}" -eq 1 ]
+    [[ "${output}" == *"-x/common"* ]]
+    [[ "${output}" == *"SC2155"* ]]
+}
+
 # notes is extensionless so the hook's files: filter offers it to the wrapper;
 # it would fail shellcheck (no shebang or directive) if the wrapper linted every
 # offered file instead of only directive-carrying libraries.
