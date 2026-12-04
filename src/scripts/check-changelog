@@ -57,7 +57,7 @@ while IFS= read -r changelog; do
     info "Linting ${changelog}..."
     if [ "$MODE" = "all-files" ]; then
         if run_dotnet_tool "$TOOL_CMD" "$TOOL_PKG" --lint --fix -f "$changelog"; then
-            git diff --quiet -- "$changelog" || git add "$changelog" || die "failed to stage ${changelog}"
+            git diff --quiet -- "$changelog" || git add -- "$changelog" || die "failed to stage ${changelog}"
         else
             FAILED=1
         fi
@@ -123,7 +123,7 @@ $DETAIL"
         while IFS= read -r changelog; do
             [ -f "$changelog" ] || continue
             info "Checking ${changelog} is blank (template repo)..."
-            sed -n '/^## \[Unreleased\]/,$p' "$changelog" \
+            sed -n -e '/^## \[Unreleased\]/,$p' -- "$changelog" \
                 | sed 's/^## \[[^]]*\]/## [VERSION]/' > "$ACTUAL_NORM"
             sed -n '/^## \[Unreleased\]/,$p' "$REF" \
                 | sed 's/^## \[[^]]*\]/## [VERSION]/' > "$REF_NORM"

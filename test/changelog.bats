@@ -287,6 +287,30 @@ CHANGELOG_EOF
     [[ "${output}" == *"CHANGELOG.md"* ]]
 }
 
+@test "all-files mode fixes and stages a CHANGELOG.md whose path starts with a dash" {
+    local T
+    T="$(make_repo feature/changelog-allfiles-dash-path-test)"
+    mkdir -p "${T}/-docs"
+    printf '%s\n' "${PRISTINE_CHANGELOG}" > "${T}/-docs/CHANGELOG.md"
+    git -C "${T}" add -- -docs/CHANGELOG.md
+    git -C "${T}" commit --quiet --no-verify -m seed
+    FAKE_DOTNET_FIX_APPENDS=1 run_check_changelog_all_files "${T}" "${FAKE_BIN}" < /dev/null
+    [ "${status}" -eq 0 ]
+    run git -C "${T}" show ":-docs/CHANGELOG.md"
+    [[ "${output}" == *"fixed-by-fake-dotnet"* ]]
+}
+
+@test "blank CHANGELOG.md whose path starts with a dash in a *-template repo passes" {
+    local T
+    T="$(make_repo feature/changelog-template-dash-path-test)"
+    git -C "${T}" remote add origin "git@github.com:credfeto/cs-template.git"
+    mkdir -p "${T}/-docs"
+    printf '%s\n' "${PRISTINE_CHANGELOG}" > "${T}/-docs/CHANGELOG.md"
+    git -C "${T}" add -- -docs/CHANGELOG.md
+    run_check_changelog "${T}" "${FAKE_BIN}" < /dev/null
+    [ "${status}" -eq 0 ]
+}
+
 @test "all-files mode runs the *-template blank-check against an unstaged CHANGELOG.md" {
     local T
     T="$(make_repo feature/changelog-allfiles-template-blank-test)"
