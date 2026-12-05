@@ -19,6 +19,20 @@ CURRENT_REPO_NAME=$(git remote get-url origin 2>/dev/null \
 PATH="$SCRIPTS_DIR:$PATH"
 export PATH
 
+# Give the hooks a UTF-8 locale whatever the caller set (#361). A caller that
+# runs git with LC_ALL=C or LC_ALL=POSIX (git wrappers do, to parse its output)
+# turns off Python's C-locale coercion, and Python hooks such as ansible-lint
+# then refuse to run. C.UTF-8 keeps untranslated messages and is built into
+# glibc 2.35+. A caller's UTF-8 locale is left alone, and so is a system with
+# no locale command.
+case "$(locale charmap 2>/dev/null)" in
+    UTF-8 | "") ;;
+    *)
+        LC_ALL=C.UTF-8
+        export LC_ALL
+        ;;
+esac
+
 # Sourced first so the total in the Pre-commit-Timings trailer covers the
 # whole hook.
 # shellcheck source=src/scripts/lib/precommit-timings.sh

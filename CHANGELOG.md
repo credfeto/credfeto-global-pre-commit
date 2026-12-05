@@ -91,6 +91,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Check BIND zone files with named-checkzone and the zone linter (#334)
 
 ### Fixed
+- Hooks get a UTF-8 locale when the caller sets LC_ALL=C, so ansible-lint no longer fails (#361)
 - Slow build share warning applies only when the build took SLOW_BUILD_SHARE_MIN_BUILD_SECONDS+ (#308)
 - Benchmark name guard only counts projects whose source runs benchmarks, not string literals (#297)
 - Run sqlfluff lint after sqlfluff fix to catch violations that cannot be auto-fixed (#120)
