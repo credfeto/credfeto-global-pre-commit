@@ -11,9 +11,10 @@
 # get BenchmarkDotNet transitively (through FunFair.Test.Common), so the
 # project file need not mention it. A project is a benchmark project only when
 # it RUNS benchmarks in its tests: a tracked .cs file outside bin/ and obj/
-# that calls FunFair.Test.Common's Benchmark<T>() helper (as an assignment,
-# return, argument or statement, never a declaration of it) or
-# BenchmarkRunner.Run marks its nearest enclosing directory holding a .csproj.
+# that calls FunFair.Test.Common's Benchmark<T>() or BenchmarkAsync<T>()
+# helper (as an assignment, return, argument, awaited call or statement, never
+# a declaration of it) or BenchmarkRunner.Run / BenchmarkRunner.RunAsync marks
+# its nearest enclosing directory holding a .csproj.
 # A `using BenchmarkDotNet` directive or a [Benchmark] attribute on its own
 # does not count: analyzer test projects carry both inside string literals,
 # and a project that only defines benchmark classes runs nothing. For each
@@ -32,6 +33,11 @@
 # blocks the next .NET commit rather than going unnoticed. Tracked files are
 # read from the index the commit is built from; contents from the working tree.
 #
+# The FunFair.Test repository (identified by a tracked FunFair.Test.slnx or
+# FunFair.Test.sln) is skipped entirely: it is the library that declares the
+# Benchmark helpers and tests them in place, so its projects legitimately call
+# them without being benchmark projects.
+#
 # Known limitations of a grep heuristic, accepted for a cheap no-build check:
 # a block-scoped namespace nested inside another is checked on its own name,
 # and a runner call written inside a comment or string is still matched.
@@ -46,8 +52,10 @@ cd "$REPO_ROOT" || die "unable to change to the repository root: $REPO_ROOT"
 
 PROJECT_FILE_RE='^.+\.Benchmark\.Tests\.csproj$'
 NAMESPACE_RE='^[A-Za-z_@][A-Za-z0-9_.@]*\.Benchmark\.Tests(\.[A-Za-z0-9_.@]+)?$'
-RUNNER_RE='(^[[:space:]]*|[=(,][[:space:]]*|return[[:space:]]+|this\.)Benchmark<[^>]+>[[:space:]]*\(|BenchmarkRunner\.Run'
+RUNNER_RE='(^[[:space:]]*|[=(,][[:space:]]*|return[[:space:]]+|await[[:space:]]+|this\.)Benchmark(Async)?<[^>]+>[[:space:]]*\(|BenchmarkRunner\.Run(Async)?([^A-Za-z0-9_]|$)'
 TAB=$(printf '\t')
+
+git ls-files -z -- '*.slnx' '*.sln' | tr '\000' '\n' | grep -qE '(^|/)FunFair\.Test\.slnx?$' && exit 0
 
 # Every tracked .cs file, outside build output. Read NUL-separated and only
 # then split on newlines, since line-separated git output C-quotes non-ASCII
