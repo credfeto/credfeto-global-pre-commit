@@ -3,13 +3,16 @@
 # that fails when a project containing BenchmarkDotNet benchmarks is not
 # named <Name>.Benchmark.Tests (or does not use that namespace), since
 # buildtest only keeps *.Benchmark.Tests out of its main test run.
-# - detection is by a benchmark runner call in source (Benchmark<T>() or
-#   BenchmarkRunner.Run), so a project that only gets BenchmarkDotNet
+# - detection is by a benchmark runner call in source (Benchmark<T>(),
+#   BenchmarkAsync<T>(), BenchmarkRunner.Run or BenchmarkRunner.RunAsync),
+#   so a project that only gets BenchmarkDotNet
 #   transitively is still found, while BenchmarkDotNet text in string
 #   literals (analyzer tests) or a lone [Benchmark] class is not
 # - the project file name, every namespace declaration in the project's own
 #   files and an explicit RootNamespace are checked
 # - bin/ and obj/, untracked files and projects with no benchmarks are ignored
+# - the FunFair.Test repository (a tracked FunFair.Test.slnx/.sln), which
+#   declares and tests the helpers, is skipped
 # - the hook runs it on .NET changes and blocks the commit
 
 load test_helper
@@ -55,6 +58,21 @@ write_bench_class() {
 write_bench_test() {
     mkdir -p "$(dirname "$1")"
     printf 'using BenchmarkDotNet.Reports;\nusing FunFair.Test.Common;\n\nnamespace %s;\n\npublic sealed class SampleTests : LoggingTestBase\n{\n    public void Run_Benchmarks()\n    {\n        (Summary _, AccumulationLogger logger) = Benchmark<OtherBench>();\n    }\n}\n' "$2" > "$1"
+}
+
+# write_async_bench_test <file> <namespace>: a test that awaits
+# FunFair.Test.Common's BenchmarkAsync<T>() helper.
+write_async_bench_test() {
+    mkdir -p "$(dirname "$1")"
+    printf 'using BenchmarkDotNet.Reports;\nusing FunFair.Test.Common;\n\nnamespace %s;\n\npublic sealed class SampleTests : LoggingTestBase\n{\n    public async Task Run_BenchmarksAsync()\n    {\n        CancellationToken cancellationToken = this.CancellationToken();\n        (Summary _, AccumulationLogger logger) = await BenchmarkAsync<OtherBench>(cancellationToken);\n    }\n}\n' "$2" > "$1"
+}
+
+# write_run_async_program <repo>: a misnamed src/Foo.Perf project whose
+# Program calls BenchmarkRunner.RunAsync.
+write_run_async_program() {
+    write_project "$1" src/Foo.Perf Foo.Perf
+    printf 'namespace Foo.Perf;\n\npublic static class Program\n{\n    public static Task Main() => BenchmarkRunner.RunAsync<Program>();\n}\n' \
+        > "$1/src/Foo.Perf/Program.cs"
 }
 
 # write_plain_class <file> <namespace>
@@ -175,7 +193,85 @@ run_check() {
     [ "${status}" -eq 0 ]
 }
 
+@test "a correctly named benchmark project calling BenchmarkAsync<T>() passes" {
+    local T
+    T="$(make_names_repo)"
+    write_project "${T}" src/Foo.Benchmark.Tests Foo.Benchmark.Tests
+    write_async_bench_test "${T}/src/Foo.Benchmark.Tests/SampleTests.cs" Foo.Benchmark.Tests
+    stage_all "${T}"
+    run_check "${T}"
+    [ "${status}" -eq 0 ]
+}
+
+@test "the BenchmarkAsync<T>() helper's own declaration is not a runner call" {
+    local T
+    T="$(make_names_repo)"
+    write_project "${T}" src/Foo.Test.Common Foo.Test.Common
+    printf 'namespace Foo.Test.Common;\n\npublic abstract class LoggingTestBase\n{\n    protected static async Task<(Summary summary, AccumulationLogger logger)> BenchmarkAsync<TBenchmark>(CancellationToken cancellationToken)\n    {\n        return default;\n    }\n}\n' \
+        > "${T}/src/Foo.Test.Common/LoggingTestBase.cs"
+    stage_all "${T}"
+    run_check "${T}"
+    [ "${status}" -eq 0 ]
+}
+
+@test "a BenchmarkRunner member that merely starts with Run is not a runner call" {
+    local T
+    T="$(make_names_repo)"
+    write_project "${T}" src/Foo.Perf Foo.Perf
+    printf 'namespace Foo.Perf;\n\npublic static class Program\n{\n    public static object Main() => BenchmarkRunner.RunOptions;\n}\n' \
+        > "${T}/src/Foo.Perf/Program.cs"
+    stage_all "${T}"
+    run_check "${T}"
+    [ "${status}" -eq 0 ]
+}
+
+@test "the FunFair.Test repository is skipped, even with a misnamed project calling BenchmarkRunner.RunAsync" {
+    local T _sln
+    for _sln in FunFair.Test.slnx FunFair.Test.sln; do
+        rm -rf "${BATS_TEST_TMPDIR}/repo"
+        T="$(make_names_repo)"
+        write_run_async_program "${T}"
+        printf '<Solution />\n' > "${T}/src/${_sln}"
+        stage_all "${T}"
+        run_check "${T}"
+        [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" "zero with ${_sln}"
+    done
+}
+
 # ── failing cases ─────────────────────────────────────────────────────────────
+
+@test "a misnamed project calling BenchmarkRunner.RunAsync fails without a FunFair.Test solution" {
+    local T
+    T="$(make_names_repo)"
+    write_run_async_program "${T}"
+    printf '<Solution />\n' > "${T}/src/Other.FunFair.Test.slnx"
+    stage_all "${T}"
+    run_check "${T}"
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *'src/Foo.Perf/Foo.Perf.csproj: project name Foo.Perf is not'* ]]
+}
+
+@test "an untracked FunFair.Test solution does not skip the check" {
+    local T
+    T="$(make_names_repo)"
+    write_run_async_program "${T}"
+    stage_all "${T}"
+    printf '<Solution />\n' > "${T}/src/FunFair.Test.slnx"
+    run_check "${T}"
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *'src/Foo.Perf/Foo.Perf.csproj: project name Foo.Perf is not'* ]]
+}
+
+@test "a misnamed project awaiting BenchmarkAsync<T>() fails" {
+    local T
+    T="$(make_names_repo)"
+    write_project "${T}" src/Foo.Perf Foo.Perf
+    write_async_bench_test "${T}/src/Foo.Perf/SampleTests.cs" Foo.Perf
+    stage_all "${T}"
+    run_check "${T}"
+    [ "${status}" -ne 0 ]
+    [[ "${output}" == *'src/Foo.Perf/Foo.Perf.csproj: project name Foo.Perf is not <Name>.Benchmark.Tests, but src/Foo.Perf/SampleTests.cs contains benchmarks'* ]]
+}
 
 @test "src/Bench with namespace Bench and transitive BenchmarkDotNet fails, naming the project" {
     local T
