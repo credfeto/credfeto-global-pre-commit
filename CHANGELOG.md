@@ -182,7 +182,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - install makes check-compose-volumes executable (#283)
 - buildtest indents every ApiCompatSuppressions.xml path in its error message (#256)
 - Leading-dash file names are no longer parsed as options by scripts and the pre-commit hook (#255)
-- check-benchmark-project-names no longer flags the FunFair.Test benchmark helper library (#363)
+- Benchmark name check skips repos that track a FunFair.Test solution (#363)
+- Benchmark name check detects Benchmark<T>()/BenchmarkAsync<T>() calls, even after await (#363)
+- Benchmark name check matches BenchmarkRunner.Run only on a word boundary (#363)
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
