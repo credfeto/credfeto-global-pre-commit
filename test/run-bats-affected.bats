@@ -671,6 +671,38 @@ run_affected_range() {
     assert_ran_only "${status}" "${output}" marker-alpha
 }
 
+@test "run-bats prints how many of the bats files a narrowed run selected" {
+    run_affected "${T}" src/scripts/alpha-tool.sh
+    assert_ran_only "${status}" "${output}" marker-alpha
+    [[ "${output}" == *"run-bats: selected 1 of 9 bats files"* ]] ||
+        fail_with_run_output "${status}" "${output}" "a selected 1 of 9 line"
+}
+
+@test "run-bats counts a test marked to run always among the selected bats files" {
+    write_marker_test "${T}/test/delta.bats" marker-delta "run-bats: always"
+    run_affected "${T}" src/scripts/alpha-tool.sh
+    assert_ran_only "${status}" "${output}" marker-alpha marker-delta
+    [[ "${output}" == *"run-bats: selected 2 of 9 bats files"* ]] ||
+        fail_with_run_output "${status}" "${output}" "a selected 2 of 9 line"
+}
+
+@test "run-bats prints that a full run selected every bats file, counting those in subdirectories" {
+    mkdir -p "${T}/test/nested"
+    write_marker_test "${T}/test/nested/deep.bats" marker-deep "no references"
+    run_affected "${T}"
+    assert_ran_full_suite "${status}" "${output}"
+    [[ "${output}" == *"ok "*" marker-deep"* ]] || fail_with_run_output "${status}" "${output}" "marker-deep run"
+    [[ "${output}" == *"run-bats: selected 10 of 10 bats files"* ]] ||
+        fail_with_run_output "${status}" "${output}" "a selected 10 of 10 line"
+}
+
+@test "run-bats prints no selection line when no passed file qualifies" {
+    printf 'notes\n' > "${T}/README.md"
+    run_affected "${T}" README.md
+    assert_ran_only "${status}" "${output}"
+    [[ "${output}" != *"run-bats: selected"* ]] || fail_with_run_output "${status}" "${output}" "no selection line"
+}
+
 @test "run-bats clears inherited GIT_* variables so fixtures cannot write to the caller's repository" {
     local _sentinel="${BATS_TEST_TMPDIR}/sentinel" _before _after
     git init --quiet "${_sentinel}"

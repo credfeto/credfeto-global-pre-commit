@@ -4,7 +4,8 @@
 #
 # Warning-only reports of where a commit's time goes: the slowest tests (from
 # the TRX files `dotnet test --report-xunit-trx` writes, or the JUnit report
-# `bats --report-formatter junit` writes) and the slowest parts of a .NET
+# `bats --report-formatter junit` writes), the slowest bats files (from that
+# same JUnit report) and the slowest parts of a .NET
 # build (from an MSBuild file log written with PerformanceSummary and
 # ShowTimestamp at detailed verbosity, built with -p:ReportAnalyzer=true).
 # Nothing here ever fails: a
@@ -13,7 +14,8 @@
 #
 # Thresholds come from the environment, with these defaults:
 #   SLOW_TEST_THRESHOLD_SECONDS  2   a test taking longer is a slow test
-#   SLOW_TEST_TOP                10  how many of the slowest tests to list
+#   SLOW_TEST_TOP                10  how many of the slowest tests, and of the
+#                                    slowest bats files, to list
 #   SLOW_BUILD_SHARE_PERCENT     25  a project or target taking a larger share
 #                                    of the build's elapsed time is slow
 #   SLOW_BUILD_THRESHOLD_SECONDS 30  a project or target taking longer is slow
@@ -33,6 +35,13 @@ report_slow_tests_trx() {
 # Lists the slowest tests in the JUnit XML report <file>.
 report_slow_tests_junit() {
     _slow_report_run junit "$1"
+}
+
+# report_slow_bats_files_junit <file>
+# Lists the slowest bats files in the JUnit XML report <file>, each timed as
+# the sum of its own tests' times.
+report_slow_bats_files_junit() {
+    _slow_report_run junit-files "$1"
 }
 
 # report_slow_build <log file>
@@ -133,25 +142,49 @@ def trx_results(directory):
     return results
 
 
-def junit_results(path):
-    results = []
+def junit_testcases(path):
+    testcases = []
     if not os.path.isfile(path):
-        return results
+        return testcases
     root = read_xml(path)
     if root is None:
-        return results
+        return testcases
     for element in root.iter():
         if local_name(element.tag) != "testcase":
             continue
         name = element.get("name")
-        suite = element.get("classname")
         try:
             duration = float(element.get("time", ""))
         except ValueError:
             continue
         if name:
-            results.append((f"{suite}: {name}" if suite else name, duration))
-    return results
+            testcases.append((element.get("classname"), name, duration))
+    return testcases
+
+
+def junit_results(path):
+    return [(f"{suite}: {name}" if suite else name, duration) for suite, name, duration in junit_testcases(path)]
+
+
+def ranked_by_time(results):
+    return sorted(results, key=lambda result: (-result[1], result[0]))
+
+
+def report_bats_files(path):
+    top = setting("SLOW_TEST_TOP", 10, True)
+    files = {}
+    for suite, _, duration in junit_testcases(path):
+        if suite:
+            add(files, suite, duration)
+    print()
+    if not files:
+        print("Slowest bats files: no test results found")
+        return
+    ranked = ranked_by_time(files.items())
+    shown = ranked[:top]
+    print(f"Slowest bats files (top {len(shown)} of {len(ranked)}, summed test time):")
+    for name, seconds in shown:
+        print(f"  {seconds:9.2f}s  {name}")
 
 
 def report_tests(results):
@@ -161,7 +194,7 @@ def report_tests(results):
     if not results:
         print("Slowest tests: no test results found")
         return
-    ranked = sorted(results, key=lambda result: (-result[1], result[0]))
+    ranked = ranked_by_time(results)
     shown = ranked[:top]
     print(f"Slowest tests (top {len(shown)} of {len(ranked)}, warning above {threshold:g}s):")
     for name, seconds in shown:
@@ -326,6 +359,8 @@ def main(mode, target):
         report_tests(trx_results(target))
     elif mode == "junit":
         report_tests(junit_results(target))
+    elif mode == "junit-files":
+        report_bats_files(target)
     elif mode == "msbuild":
         report_build(target)
     else:
