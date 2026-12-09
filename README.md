@@ -547,6 +547,27 @@ runs nothing, unless it holds the designated file of a change whose deletion
 triggers the whole suite (see above), in which case that one chunk runs the
 whole suite.
 
+Whenever `run-bats` runs `bats`, it first prints one line saying how much of
+the suite it selected, for example `run-bats: selected 3 of 42 bats files`.
+The second number counts every `*.bats` file under `test/`, subdirectories
+included (the files a whole-suite run runs), so a whole-suite run prints the
+same number twice. Files added because they are marked `# run-bats: always`
+count as selected. When nothing qualifies and `bats` does not run, no line is
+printed.
+
+Once the suite has finished, pass or fail, `run-bats` also prints a
+`Slowest bats files` block after the `Slowest tests` block (see
+[Slow tests and slow build parts](#slow-tests-and-slow-build-parts)): the
+slowest files, slowest first, `SLOW_TEST_TOP` of them, each timed as the sum
+of its own tests' times in the JUnit report. That sum is test time, not wall
+time: with `--jobs` tests run in parallel, and a file's `setup_file` and
+`teardown_file` are not included. The block is warning-only and never fails
+the run; when the report is missing (for example, `bats` died before writing
+it) it prints `Slowest bats files: no test results found` instead. Like the
+`Slowest tests` block, both the selection line and this block are printed
+again by the hook once pre-commit has passed, and a bats older than 1.5.0
+prints the selection line but no block.
+
 ## Slow tests and slow build parts
 
 `buildtest` and `run-bats` report where a commit's time goes. Every part of
@@ -562,10 +583,11 @@ an unreadable report prints a `WARNING:` line, and the commit carries on.
 - **Slowest tests (bats).** `run-bats` runs bats with `--timing`, so each TAP
   line shows how long its test took, and with a JUnit report in a temporary
   directory, from which it prints the same `Slowest tests` block (tests are
-  named `<file>: <test>`). pre-commit shows a passing hook's output only
-  with `--verbose`, so the hook prints this block again once pre-commit has
-  passed. A bats older than 1.5.0, which has no `--report-formatter`, runs
-  as before without the block.
+  named `<file>: <test>`), followed by a `Slowest bats files` block (see
+  [Bats test selection](#bats-test-selection-run-bats)). pre-commit shows a
+  passing hook's output only with `--verbose`, so the hook prints these blocks
+  again once pre-commit has passed. A bats older than 1.5.0, which has no
+  `--report-formatter`, runs as before without the blocks.
 - **Slowest build parts.** `buildtest`'s build writes a detailed MSBuild file
   log to a temporary directory, with `PerformanceSummary`, `ShowTimestamp`
   and `-p:ReportAnalyzer=true`; the console output is unchanged. It then
@@ -594,7 +616,7 @@ local and CI runs behave alike:
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `SLOW_TEST_THRESHOLD_SECONDS` | `2` | A test that takes longer gets a `WARNING: slow test` line |
-| `SLOW_TEST_TOP` | `10` | How many of the slowest tests the `Slowest tests` block lists (`0` lists none, warnings still print) |
+| `SLOW_TEST_TOP` | `10` | How many of the slowest tests the `Slowest tests` block lists (`0` lists none, warnings still print), and how many bats files the `Slowest bats files` block lists |
 | `SLOW_BUILD_SHARE_PERCENT` | `25` | A project or target taking a larger share of the build's elapsed time gets a `WARNING: slow build part` line. `CoreCompile` is exempt, because its time is summed over every project and parallel node; it is checked against the seconds threshold only |
 | `SLOW_BUILD_THRESHOLD_SECONDS` | `30` | A project or target taking longer gets a `WARNING: slow build part` line |
 | `SLOW_BUILD_SHARE_MIN_BUILD_SECONDS` | `60` | The share rule applies only to a build that took at least this long. Projects build in parallel, so in a fast build of a small solution every project is a large share of the elapsed time; the seconds threshold still applies to every build |
@@ -751,7 +773,7 @@ system package manager rather than `pre-commit autoupdate`.
 | `scripts/run-stylelint` | Wrapper for stylelint; skips silently if no `package.json` |
 | `scripts/run-shellcheck` | Wrapper for shellcheck that checks each file in its own shellcheck process under a memory and a time cap (see [shellcheck memory and time caps](#shellcheck-memory-and-time-caps)) |
 | `scripts/run-shellcheck-libraries` | Wrapper for shellcheck that lints extensionless, shebang-less shell libraries whose first line is a `# shellcheck shell=...` directive, through `run-shellcheck` |
-| `scripts/run-bats` | Wrapper for bats, runs the `test/` files the staged files affect, or the whole suite when they cannot be narrowed down (see [Bats test selection](#bats-test-selection-run-bats)), then lists the slowest tests (see [Slow tests and slow build parts](#slow-tests-and-slow-build-parts)) |
+| `scripts/run-bats` | Wrapper for bats, runs the `test/` files the staged files affect, or the whole suite when they cannot be narrowed down (see [Bats test selection](#bats-test-selection-run-bats)), printing how many of the bats files it selected, then lists the slowest tests and the slowest bats files (see [Slow tests and slow build parts](#slow-tests-and-slow-build-parts)) |
 | `scripts/verify-install` | Local addition, fails naming every `language: system` hook whose command is not an executable on `PATH` (with `src/scripts` searched first); `install` runs it last (see [Verify the install](#verify-the-install)) |
 | `scripts/run-pylint` | Wrapper for pylint, runs it from a cached venv layered on the system pylint when the repo declares Python dependencies (`requirements.txt` or `pyproject.toml`) so the repo's own imports resolve, otherwise runs system pylint directly |
 | `scripts/lib/dotnet-tool.sh` | Local addition, finds and runs the dotnet tools the hook and `buildcheck`, `buildtest` and `check-changelog` use: from a local tool manifest found from the working directory (run as `dotnet <command>`), else a global install on `PATH` (run as `<command>`), else a global install in `$HOME/.dotnet/tools`, failing with a not installed error otherwise. The method found is exported as `DOTNET_TOOL_RUN_<COMMAND>` (the command upper-cased, other characters as `_`), so the scripts the hook runs reuse it without looking the tool up again |
