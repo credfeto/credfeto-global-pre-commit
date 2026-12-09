@@ -12,7 +12,9 @@
 #                          pass_filenames: false hook)
 # When a qualifying file cannot be narrowed down, or RUN_BATS_FULL=1 is set,
 # the whole suite runs instead; run-bats exits 0 without running when test/
-# holds no *.bats file. README.md, "Bats test selection (run-bats)", is the
+# holds no *.bats file. Before bats starts it prints how many of the bats
+# files it selected, and afterwards the slowest tests and slowest bats files.
+# README.md, "Bats test selection (run-bats)", is the
 # full and authoritative description of which files qualify and which tests
 # they run.
 # Must be bash (not sh) so that export -f can propagate bats_readlinkf to the
@@ -617,29 +619,49 @@ _bats_reports_supported() {
     [ "${BASH_REMATCH[1]}" -gt 1 ] || { [ "${BASH_REMATCH[1]}" -eq 1 ] && [ "${BASH_REMATCH[2]}" -ge 5 ]; }
 }
 
-# Runs bats with the arguments $@ and exits with its status. With --timing
-# each test's TAP line shows how long it took, and the JUnit report written
-# alongside lists the slowest tests (lib/slow-report.sh) once the suite has
-# finished, whether or not it passed. The report is warning-only. When
-# RUN_BATS_REPORT_FILE is set (src/hooks/pre-commit sets it, since pre-commit
-# hides a passing hook's output), the block is appended to that file too.
+# Runs the command $@, appending its output to RUN_BATS_REPORT_FILE as well
+# when that is set (src/hooks/pre-commit sets it, since pre-commit hides a
+# passing hook's output, and prints the file once pre-commit has passed).
+_bats_report() {
+    if [ -n "${RUN_BATS_REPORT_FILE:-}" ]; then
+        "$@" | tee -a "$RUN_BATS_REPORT_FILE"
+    else
+        "$@"
+    fi
+}
+
+# Prints how many of the *.bats files under test/ (the files a --recursive
+# run of test/ runs) this run selected: $1 of them, or every one when $1 is
+# empty.
+# shellcheck disable=SC2329 # only called through _bats_report
+_bats_print_selection() {
+    local -a all=()
+    mapfile -d '' -t all < <(find "$REPO_ROOT/test" -name '*.bats' -print0 2> /dev/null)
+    printf 'run-bats: selected %s of %s bats files\n' "${1:-${#all[@]}}" "${#all[@]}"
+}
+
+# Runs bats with the arguments $@ after the first, having printed the
+# selection line for the $1 selected files (every file when $1 is empty), and
+# exits with bats' status. With --timing each test's TAP line shows how long
+# it took, and the JUnit report written alongside lists the slowest tests and
+# the slowest bats files (lib/slow-report.sh) once the suite has finished,
+# whether or not it passed. The report is warning-only.
 _bats_run() {
-    local report status=0
+    local selected="$1" report status=0
+    shift
     # A caller inside a git hook or worktree exports GIT_DIR and friends, which
     # redirect every unqualified git command in the tests to the caller's
     # repository instead of each fixture's. Cleared only now, after the
     # repo-root and changed-file detection above, which needs them.
     unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
         GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR GIT_PREFIX
+    _bats_report _bats_print_selection "$selected"
     if ! _bats_reports_supported || ! report=$(mktemp -d "${TMPDIR:-/tmp}/run-bats-report.XXXXXXXXXX"); then
         exec bats "$@"
     fi
     bats --timing --report-formatter junit --output "$report" "$@" || status=$?
-    if [ -n "${RUN_BATS_REPORT_FILE:-}" ]; then
-        report_slow_tests_junit "$report/report.xml" | tee -a "$RUN_BATS_REPORT_FILE"
-    else
-        report_slow_tests_junit "$report/report.xml"
-    fi
+    _bats_report report_slow_tests_junit "$report/report.xml"
+    _bats_report report_slow_bats_files_junit "$report/report.xml"
     rm -rf "$report"
     exit "$status"
 }
@@ -653,7 +675,7 @@ if [ "${#_bats_targets[@]}" -gt 0 ]; then
     for _bats_file in "${_bats_always[@]}"; do
         _bats_targets["$_bats_file"]=1
     done
-    _bats_run "${BATS_JOBS_ARGS[@]}" --print-output-on-failure "${!_bats_targets[@]}"
+    _bats_run "${#_bats_targets[@]}" "${BATS_JOBS_ARGS[@]}" --print-output-on-failure "${!_bats_targets[@]}"
 fi
 
-_bats_run "${BATS_JOBS_ARGS[@]}" --print-output-on-failure --recursive "$REPO_ROOT/test"
+_bats_run "" "${BATS_JOBS_ARGS[@]}" --print-output-on-failure --recursive "$REPO_ROOT/test"
