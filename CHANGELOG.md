@@ -245,6 +245,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Shellcheck default memory cap raised from 2 GiB to 6 GiB so large clean scripts pass - #344
 - Protect actionlint.yml and trivy.yaml only at config locations, not in any directory (#378)
 - README Scripts table documents the missing scripts and the scripts/lib helpers (#379)
+- run-bats: report slowest bats files and selection size; speed up commit-time bats runs (#360)
 
 ### Deprecated
 ### Removed
