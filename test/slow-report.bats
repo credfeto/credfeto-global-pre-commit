@@ -3,7 +3,7 @@
 # reports: src/scripts/lib/slow-report.sh on fixture TRX, JUnit and MSBuild
 # log files, how src/scripts/buildtest collects and prints them (with its
 # per-step timings line), and how src/scripts/run-bats prints the slowest
-# bats tests. Nothing in these reports may fail a commit.
+# bats tests and bats files. Nothing in these reports may fail a commit.
 #
 # The buildtest tests use a stubbed `dotnet` on PATH, so no real SDK is
 # required: its `build` writes a fixture MSBuild log to the -flp logfile and
@@ -267,6 +267,66 @@ XML
     [[ "${output}" == *"3.30s  a.bats: slow & failing"* ]]
     [[ "${output}" == *"WARNING: slow test a.bats: slow & failing 3.30s"* ]]
     [[ "${output}" != *"WARNING: slow test a.bats: fast one"* ]]
+}
+
+# ── slowest bats files (bats JUnit report) ────────────────────────────────────
+
+# write_bats_files_junit <file>
+# Writes a bats JUnit report of three files whose order by summed test time
+# (sub/many.bats 4.50s, one.bats 3.00s, tiny.bats 0.10s) differs from their
+# order by slowest single test (one.bats first).
+write_bats_files_junit() {
+    cat > "$1" << 'XML'
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites time="7.600">
+<testsuite name="one.bats" tests="1" failures="0" errors="0" skipped="0" time="3.000">
+    <testcase classname="one.bats" name="single slow" time="3.000" />
+</testsuite>
+<testsuite name="sub/many.bats" tests="3" failures="0" errors="0" skipped="0" time="4.500">
+    <testcase classname="sub/many.bats" name="first" time="1.500" />
+    <testcase classname="sub/many.bats" name="second" time="1.500" />
+    <testcase classname="sub/many.bats" name="third" time="1.500" />
+</testsuite>
+<testsuite name="tiny.bats" tests="1" failures="0" errors="0" skipped="0" time="0.100">
+    <testcase classname="tiny.bats" name="quick" time="0.100" />
+</testsuite>
+</testsuites>
+XML
+}
+
+@test "slowest bats files ranks each file by the sum of its tests' times, slowest first" {
+    local _report="${BATS_TEST_TMPDIR}/report.xml"
+    write_bats_files_junit "${_report}"
+
+    run_report report_slow_bats_files_junit "${_report}"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "${output}" == *"Slowest bats files (top 3 of 3, summed test time):"* ]]
+    [ "$(printf '%s\n' "${output}" | grep -E '^ +[0-9]+\.[0-9]{2}s  ' | sed -E 's/^ +//')" = "$(printf '%s\n' \
+        '4.50s  sub/many.bats' '3.00s  one.bats' '0.10s  tiny.bats')" ] ||
+        fail_with_run_output "${status}" "${output}" "files listed by summed time"
+    [[ "${output}" != *"WARNING"* ]]
+}
+
+@test "SLOW_TEST_TOP limits how many bats files are listed" {
+    local _report="${BATS_TEST_TMPDIR}/report.xml"
+    write_bats_files_junit "${_report}"
+
+    run_report report_slow_bats_files_junit "${_report}" SLOW_TEST_TOP=2
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "${output}" == *"Slowest bats files (top 2 of 3, summed test time):"* ]]
+    [ "$(count_listed)" -eq 2 ]
+    [[ "${output}" == *"4.50s  sub/many.bats"* ]]
+    [[ "${output}" == *"3.00s  one.bats"* ]]
+    [[ "${output}" != *"tiny.bats"* ]]
+}
+
+@test "slowest bats files with no JUnit report says so and succeeds" {
+    run_report report_slow_bats_files_junit "${BATS_TEST_TMPDIR}/missing.xml"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "${output}" == *"Slowest bats files: no test results found"* ]]
 }
 
 # ── slowest build parts (MSBuild log) ─────────────────────────────────────────
@@ -558,6 +618,9 @@ make_bats_repo() {
     [[ "${output}" == *"Slowest tests (top 2 of 2, warning above 0.2s):"* ]]
     [[ "${output}" =~ WARNING:\ slow\ test\ timing\.bats:\ slow\ 0\.[0-9]{2}s ]]
     [[ "${output}" != *"WARNING: slow test timing.bats: fast"* ]]
+    [[ "${output}" == *"run-bats: selected 1 of 1 bats files"* ]]
+    [[ "${output}" == *"Slowest bats files (top 1 of 1, summed test time):"* ]]
+    [[ "${output}" =~ [0-9]+\.[0-9]{2}s\ \ timing\.bats ]]
 }
 
 @test "run-bats lists the slowest tests of a failing suite and still fails" {
@@ -587,6 +650,8 @@ make_bats_repo() {
     [[ "$(cat "${BATS_TEST_TMPDIR}/bats-args")" == *"--recursive"* ]]
     [[ "$(cat "${BATS_TEST_TMPDIR}/bats-args")" != *"--report-formatter"* ]]
     [[ "${output}" != *"Slowest tests"* ]]
+    [[ "${output}" != *"Slowest bats files"* ]]
+    [[ "${output}" == *"run-bats: selected 1 of 1 bats files"* ]]
 }
 
 @test "a commit through the hook prints the bats slowest tests block that pre-commit would hide" {
@@ -614,6 +679,8 @@ make_bats_repo() {
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     [[ "${output}" == *"Slowest tests (top 1 of 1, warning above 0.2s):"* ]]
     [[ "${output}" =~ WARNING:\ slow\ test\ nap\.bats:\ naps\ 0\.[0-9]{2}s ]]
+    [[ "${output}" == *"run-bats: selected 1 of 1 bats files"* ]]
+    [[ "${output}" == *"Slowest bats files (top 1 of 1, summed test time):"* ]]
     [ ! -e "${T}/.git/run-bats-slowest-tests" ]
 }
 
