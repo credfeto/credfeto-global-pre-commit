@@ -230,6 +230,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Run tsqllint without DOTNET_ROLL_FORWARD; install dotnet tools with --allow-roll-forward
 - buildtest - pack reuses the earlier build and reports per-package pack timings (#329)
 - Shellcheck default memory cap raised from 2 GiB to 6 GiB so large clean scripts pass - #344
+- run-bats: report slowest bats files and selection size; speed up commit-time bats runs (#360)
 
 ### Deprecated
 ### Removed
