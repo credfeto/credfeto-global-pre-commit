@@ -101,7 +101,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Suppress trufflehog output on clean scans
 - Only block direct pushes to main/master; allow all other branches (#5)
 - Repair ansible-lint crash; relax markdownlint line-length rule (#2)
-- remove .pre-commit-config.yaml from .gitignore as this repo is its source — was tracked but ignored
+- remove .pre-commit-config.yaml from .gitignore as this repo is its source - was tracked but ignored
 - buildtest now skips repos with no .csproj files rather than failing
 - all shell scripts now use the correct die/info/success helper implementations with ANSI colour
 - buildtest: always restore ruleset file on exit, even when a die error occurs
@@ -185,6 +185,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Benchmark name check skips repos that track a FunFair.Test solution (#363)
 - Benchmark name check detects Benchmark<T>()/BenchmarkAsync<T>() calls, even after await (#363)
 - Benchmark name check matches BenchmarkRunner.Run only on a word boundary (#363)
+- Set persist-credentials: false on checkout steps in own workflows (#369)
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
