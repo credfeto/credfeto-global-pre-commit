@@ -49,7 +49,7 @@ has_locale() {
     local T
     T="$(make_probe_repo feature/locale-lang-utf8)"
     # LC_ALL and LC_CTYPE both override LANG for the character set, so clear any
-    # the caller inherited (#373); otherwise the hook never sees this LANG.
+    # the caller inherited; otherwise the hook never sees this LANG.
     run_in_hook_env "${T}" "${TEST_PATH}" env -u LC_ALL -u LC_CTYPE LANG=C.UTF-8 sh "${HOOK}"
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     [ "$(cat "${BATS_TEST_TMPDIR}/seen")" = "unset|UTF-8" ]
