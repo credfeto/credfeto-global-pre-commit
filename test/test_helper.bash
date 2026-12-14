@@ -218,6 +218,30 @@ write_tool() {
     "$(type -P chmod)" 0755 "$1/$2"
 }
 
+# write_argv_stub <command>
+# Writes a <command> stub that prints its argument count, then each argument
+# as [<argument>] on its own line, and exits 0, and prints the directory
+# holding it for the caller to put on PATH. The count and brackets keep the
+# output unambiguous: a name holding a newline cannot be mistaken for two
+# arguments, and an empty argument still shows as [] where a bare empty last
+# line would be dropped from bats' $output.
+write_argv_stub() {
+    local _shim_dir="${BATS_TEST_TMPDIR}/shim"
+    # shellcheck disable=SC2016 # expanded by the stub when it runs, not here
+    write_tool "${_shim_dir}" "$1" 'printf "%s\n" "$#"; for a do printf "[%s]\n" "$a"; done'
+    printf '%s' "${_shim_dir}"
+}
+
+# expected_argv <argument>...
+# Prints the output write_argv_stub's stub gives for the given arguments.
+expected_argv() {
+    local _arg
+    printf '%s' "$#"
+    for _arg in "$@"; do
+        printf '\n[%s]' "${_arg}"
+    done
+}
+
 # stub_tsqllint <shim-dir>
 # Puts a tsqllint stub that passes in <shim-dir> and exports
 # DOTNET_TOOL_RUN_TSQLLINT=global, which tells lib/dotnet-tool.sh that tsqllint

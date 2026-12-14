@@ -15,6 +15,19 @@
 # unbuildable manifest). Cached under $(git rev-parse --git-dir), keyed by a
 # hash of the manifest, so unchanged manifests reuse the venv across repeated
 # pre-commit runs within the same container.
+#
+# Each file argument starting with '-' is prefixed with ./ first, so a file
+# name starting with '-' is never read as a pylint option. pylint 3.3.4 does
+# not honour -- (its option preprocessing reads past it, and it rejects a later
+# argument starting with '-' as an unrecognised option), so -- is not used.
+
+for _arg do
+    shift
+    case "$_arg" in
+        -*) set -- "$@" "./$_arg" ;;
+        *) set -- "$@" "$_arg" ;;
+    esac
+done
 
 REPO_ROOT=$(git rev-parse --show-toplevel) || exec pylint "$@"
 REQUIREMENTS_TXT="$REPO_ROOT/requirements.txt"
