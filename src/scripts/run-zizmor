@@ -1,0 +1,14 @@
+#!/bin/sh
+# Wrapper for zizmor. Always runs offline, because a GH_TOKEN, GITHUB_TOKEN or
+# ZIZMOR_GITHUB_TOKEN in the environment would otherwise switch on online
+# audits that need the network. Passes the repo's .github/linters/zizmor.yml
+# explicitly when it has one, because zizmor does not look for its config in
+# that directory.
+REPO_ROOT=$(git rev-parse --show-toplevel)
+CONFIG="$REPO_ROOT/.github/linters/zizmor.yml"
+
+if [ -f "$CONFIG" ]; then
+    exec zizmor --offline --config "$CONFIG" "$@"
+fi
+
+exec zizmor --offline "$@"

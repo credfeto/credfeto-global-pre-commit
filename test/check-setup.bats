@@ -381,19 +381,57 @@ write_shared_cscleanup() {
         || fail_with_run_output "${status}" "${output}" "any"
 }
 
+@test "check-setup reports a missing zizmor and gives the shared pipx install command" {
+    run_check_setup
+    local _line
+    _line="$(output_line 'VALIDATE_GITHUB_ACTIONS security: zizmor')"
+
+    [[ "${_line}" == *"not installed"* ]] \
+        || fail_with_run_output "${status}" "${output}" "any"
+    [[ "${output}" == *"  zizmor: "*"(umask 022 && sudo env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin PIPX_MAN_DIR=/usr/local/share/man pipx install zizmor) && sudo chmod -R a+rX /opt/pipx"* ]] \
+        || fail_with_run_output "${status}" "${output}" "any"
+}
+
+@test "check-setup --system fails a zizmor that is only under HOME, giving the shared install command" {
+    write_tool "${FAKE_HOME}/.local/bin" zizmor
+
+    run_check_setup_system PATH="${FAKE_HOME}/.local/bin:${FAKE_BIN}"
+    local _line
+    _line="$(output_line 'VALIDATE_GITHUB_ACTIONS security: zizmor')"
+
+    [[ "${_line}" == *"installed only under ${FAKE_HOME}, so other users cannot run it"*"pipx install zizmor"* ]] \
+        || fail_with_run_output "${status}" "${output}" "any"
+    [[ "${output}" == *"  zizmor: "*"pipx install zizmor"* ]] \
+        || fail_with_run_output "${status}" "${output}" "any"
+}
+
+@test "check-setup --system accepts a shared zizmor every user can run" {
+    write_shared_pipx_tool zizmor zizmor
+
+    run_check_setup_system PATH="${SHARED_BIN}:${FAKE_BIN}" \
+        PIPX_SHARED_HOME_TEST_OVERRIDE="${SHARED_PIPX_HOME}"
+    local _line
+    _line="$(output_line 'VALIDATE_GITHUB_ACTIONS security: zizmor')"
+
+    [[ -n "${_line}" && "${_line}" != *"not installed"* && "${_line}" != *"other users"* ]] \
+        || fail_with_run_output "${status}" "${output}" "any"
+    [[ "${output}" != *"  zizmor: "* ]] \
+        || fail_with_run_output "${status}" "${output}" "any"
+}
+
 @test "check-setup accepts every pipx tool and gives no install hint for them when they are on PATH" {
     local _tool
-    for _tool in check-merge-conflict sqlfluff cfn-lint pylint ansible-lint; do
+    for _tool in check-merge-conflict sqlfluff cfn-lint pylint ansible-lint zizmor; do
         write_tool "${FAKE_HOME}/.local/bin" "${_tool}"
     done
 
     run_check_setup PATH="${FAKE_HOME}/.local/bin:${FAKE_BIN}"
 
-    for _tool in pre-commit-hooks sqlfluff cfn-lint pylint ansible-lint; do
+    for _tool in pre-commit-hooks sqlfluff cfn-lint pylint ansible-lint zizmor; do
         [[ "${output}" != *"  ${_tool}: "* ]] \
             || fail_with_run_output "${status}" "${output}" "any"
     done
-    [[ "$(printf '%s\n' "${output}" | grep -E 'sqlfluff \(\*\.sql\)|CloudFormation|VALIDATE_ANSIBLE|VALIDATE_PYTHON_PYLINT')" != *"not installed"* ]] \
+    [[ "$(printf '%s\n' "${output}" | grep -E 'sqlfluff \(\*\.sql\)|CloudFormation|VALIDATE_ANSIBLE|VALIDATE_PYTHON_PYLINT|VALIDATE_GITHUB_ACTIONS security')" != *"not installed"* ]] \
         || fail_with_run_output "${status}" "${output}" "any"
 }
 

@@ -381,6 +381,14 @@ else
     cross "VALIDATE_GITHUB_ACTIONS actions: composite-action-lint (system)" "not installed"
 fi
 
+ZIZMOR_OK=false
+if ZIZMOR_PROBLEM=$(pipx_tool_usable zizmor zizmor); then
+    ZIZMOR_OK=true
+    skip  "VALIDATE_GITHUB_ACTIONS security: zizmor            (system)" "$(zizmor --version 2>/dev/null)"
+else
+    cross "VALIDATE_GITHUB_ACTIONS security: zizmor            (system)" "${ZIZMOR_PROBLEM:-not installed}"
+fi
+
 PYLINT_OK=false
 if PYLINT_PROBLEM=$(pipx_tool_usable pylint pylint); then
     PYLINT_OK=true
@@ -461,6 +469,7 @@ $CFN_LINT_OK      || MISSING_SYSTEM="$MISSING_SYSTEM cfn-lint"
 has hadolint      || MISSING_SYSTEM="$MISSING_SYSTEM hadolint"
 $ACTIONLINT_OK             || MISSING_SYSTEM="$MISSING_SYSTEM actionlint"
 has composite-action-lint  || MISSING_SYSTEM="$MISSING_SYSTEM composite-action-lint"
+$ZIZMOR_OK                 || MISSING_SYSTEM="$MISSING_SYSTEM zizmor"
 $PYLINT_OK        || MISSING_SYSTEM="$MISSING_SYSTEM pylint"
 $STYLELINT_OK     || MISSING_SYSTEM="$MISSING_SYSTEM stylelint"
 has dotenv-linter || MISSING_SYSTEM="$MISSING_SYSTEM dotenv-linter"
@@ -484,6 +493,7 @@ if [ -n "$MISSING_SYSTEM" ]; then
     has hadolint      || echo "  hadolint:       brew install hadolint  # or https://github.com/hadolint/hadolint/releases"
     $ACTIONLINT_OK             || echo "  actionlint:             $(shared_install_deps_hint actionlint)  # the checksum-verified release in $SHARED_BIN_DIR"
     has composite-action-lint  || echo "  composite-action-lint:  go install github.com/bettermarks/composite-action-lint/cmd/composite-action-lint@latest"
+    $ZIZMOR_OK                 || echo "  zizmor:                 $(shared_pipx_hint zizmor)"
     $PYLINT_OK        || echo "  pylint:         $(shared_pipx_hint pylint)"
     $STYLELINT_OK     || echo "  stylelint:      $(shared_npm_hint "stylelint stylelint-config-standard")"
     has dotenv-linter || echo "  dotenv-linter:  https://github.com/dotenv-linter/dotenv-linter/releases"

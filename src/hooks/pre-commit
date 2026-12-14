@@ -167,7 +167,7 @@ is_protected_everywhere_file() {
         .hadolint.yml | .hadolint.yaml) return 0 ;;
         .editorconfig-checker.json) return 0 ;;
         actionlint.yml) return 0 ;;
-        zizmor.yaml) return 0 ;;
+        zizmor.yml | zizmor.yaml) return 0 ;;
         # .gitleaks (no extension) is the real filename in use (confirmed
         # against funfair-server-template); .gitleaks.toml kept in case it's
         # used elsewhere -- neither was actually being matched before (issue

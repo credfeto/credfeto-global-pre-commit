@@ -69,8 +69,11 @@ install_composite_action_lint
 # ── pipx packages ─────────────────────────────────────────────────────────────
 # python-pre-commit-hooks does not exist in AUR; pipx is the only option.
 # Provides check-merge-conflict, end-of-file-fixer, check-json, etc.
+# zizmor is installed shared through pipx so every account runs the same
+# latest release.
 info "pipx packages"
 pipx_ensure pre-commit-hooks
+pipx_ensure zizmor
 
 # ── npm global packages ───────────────────────────────────────────────────────
 # Installed shared, on the pacman nodejs, rather than into an nvm Node under

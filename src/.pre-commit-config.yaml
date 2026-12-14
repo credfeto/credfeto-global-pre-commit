@@ -277,6 +277,16 @@ repos:
         language: system
         files: ^\.github/actions/.*\.(yml|yaml)$
 
+      # ── VALIDATE_GITHUB_ACTIONS: security audit ──────────────────────────
+      # run-zizmor runs zizmor offline and adds --config when the repo has
+      # .github/linters/zizmor.yml. Every finding at the default thresholds
+      # fails the commit.
+      - id: zizmor
+        name: zizmor
+        entry: run-zizmor
+        language: system
+        files: ^\.github/(workflows/.*|actions/.*/action)\.(yml|yaml)$
+
       # ── VALIDATE_PYTHON_PYLINT ────────────────────────────────────────────
       - id: pylint
         name: pylint

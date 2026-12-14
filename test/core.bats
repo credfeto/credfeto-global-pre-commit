@@ -745,6 +745,16 @@ load test_helper
     [ "${status}" -eq 1 ]
 }
 
+@test "staging zizmor.yml in non-hooks repo is rejected" {
+    local T
+    T="$(make_repo feature/zizmor-yml-nonhooks-test)"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    printf 'rules: {}\n' > "${T}/zizmor.yml"
+    git -C "${T}" add .pre-commit-config.yaml zizmor.yml
+    run_hook "${T}"
+    [ "${status}" -eq 1 ]
+}
+
 @test "staging .gitattributes in non-hooks repo is rejected (was missing entirely)" {
     local T
     T="$(make_repo feature/gitattributes-nonhooks-test)"

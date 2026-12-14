@@ -43,7 +43,7 @@ helper is needed and nothing is built with `makepkg`.
 | `pacman` | `git`, `bats`, `go`, `pre-commit`, `shellcheck`, `yamllint`, `python-flake8`, `python-pylint`, `ansible-lint`, `libxml2`, `python-pipx`, `trivy`, `parallel`, `curl`, `nvm`, `nodejs`, `npm`, `sqlfluff`, `python-cfn-lint` |
 | GitHub releases | `hadolint`, `dotenv-linter`, `trufflehog` (downloaded to `/usr/local/bin`) |
 | GitHub releases (shared, see below) | `actionlint`, checksum-verified and installed to `/usr/local/bin` |
-| `pipx` (shared, see below) | `pre-commit-hooks` (no AUR package exists) |
+| `pipx` (shared, see below) | `pre-commit-hooks` (no AUR package exists), `zizmor` |
 | `npm -g` (shared, see below) | `markdownlint-cli`, `eslint`, `stylelint`, `stylelint-config-standard` |
 | `dotnet tool` (shared, see below) | `Credfeto.DotNet.Repo.Formatter` (`cscleanup`), skipped with a warning if `dotnet` is not on `PATH` |
 | `go install` | `composite-action-lint` |
@@ -72,7 +72,7 @@ Tested on Ubuntu 22.04 LTS and Debian 12 (Bookworm).
 | GitHub releases | `hadolint`, `dotenv-linter`, `trufflehog`, `trivy` (downloaded to `/usr/local/bin`) |
 | GitHub releases (shared, see below) | `actionlint`, checksum-verified and installed to `/usr/local/bin` |
 | nodejs.org | Node.js (`node`, `npm`), the latest LTS tarball, checksum-verified and unpacked into `/usr/local` |
-| `pipx` (shared, see below) | `pre-commit-hooks`, `sqlfluff`, `cfn-lint` |
+| `pipx` (shared, see below) | `pre-commit-hooks`, `sqlfluff`, `cfn-lint`, `zizmor` |
 | `npm -g` (shared, see below) | `markdownlint-cli`, `eslint`, `stylelint`, `stylelint-config-standard` |
 | `dotnet tool` (shared, see below) | `Credfeto.DotNet.Repo.Formatter` (`cscleanup`), skipped with a warning if `dotnet` is not on `PATH` |
 | `go install` | `composite-action-lint`, skipped with a warning if `go` is not on `PATH` |
@@ -156,7 +156,7 @@ shared location such as `/opt` and run `./install --system` from there.
    - With `--system`: no `run-*` links are created, and `composite-action-lint` is copied into `/usr/local/bin` with mode `0755` rather than linked, so every user can run it
 5. Validate the `.pre-commit-config.yaml` schema (no managed environments to install, because every hook is `language: system`)
 6. Print a status table of every check showing which are active and which need a system tool installed
-   - With `--system`: a `pipx` tool (`pre-commit-hooks`, `sqlfluff`, `cfn-lint`, `pylint`, `ansible-lint`) found only under `$HOME`, or whose shared `/opt/pipx` venv other users cannot read, is marked as failing, because other users cannot run it
+   - With `--system`: a `pipx` tool (`pre-commit-hooks`, `sqlfluff`, `cfn-lint`, `pylint`, `ansible-lint`, `zizmor`) found only under `$HOME`, or whose shared `/opt/pipx` venv other users cannot read, is marked as failing, because other users cannot run it
    - With `--system`: an npm tool (`markdownlint`, `eslint`, `stylelint`) found only under `$HOME`, whose shared `/usr/local/lib/node_modules` package other users cannot read, or whose `node` is only under `$HOME` or not executable by other users, is marked as failing for the same reason
    - With `--system`: `pre-commit`, `yamllint`, `flake8`, `actionlint` and `cscleanup` found only under `$HOME`, or whose shared copy other users cannot run, are marked as failing for the same reason
 7. Run `src/scripts/verify-install`, and fail when any `language: system` hook's command cannot run (see [Verify the install](#verify-the-install))
@@ -184,7 +184,7 @@ prints what's missing and exact install commands.
 System tools required for full coverage: `pre-commit-hooks` (pip), `shellcheck`,
 `yamllint`, `flake8`, `markdownlint`, `ansible-lint`, `hadolint`, `actionlint`,
 `pylint`, `stylelint`, `dotenv-linter`, `eslint`, `xmllint`,
-`trufflehog`, `trivy`, `sqlfluff`, `cfn-lint`. `install` fails when a
+`trufflehog`, `trivy`, `sqlfluff`, `cfn-lint`, `zizmor`. `install` fails when a
 `language: system` hook's command is missing (see
 [Verify the install](#verify-the-install)).
 
@@ -314,6 +314,7 @@ installs nothing itself and each tool must be on `PATH`:
 | `VALIDATE_DOCKERFILE` + `VALIDATE_DOCKERFILE_HADOLINT` | `hadolint` | `Dockerfile*` |
 | `VALIDATE_GITHUB_ACTIONS` | `actionlint` | `.github/workflows/*.yml/yaml` |
 | `VALIDATE_GITHUB_ACTIONS` (composite actions) | `composite-action-lint` | `.github/actions/*.yml/yaml` |
+| `VALIDATE_GITHUB_ACTIONS` (security) | `zizmor --offline` (via `run-zizmor`; adds `--config .github/linters/zizmor.yml` when that file exists) | `.github/workflows/*.yml/yaml`, `.github/actions/*/action.yml/yaml` |
 | `VALIDATE_PYTHON_PYLINT` | `pylint` (via `run-pylint`) | `*.py` |
 | `VALIDATE_CSS` | `stylelint` (via `run-stylelint`) | `*.css` (skips if no `package.json`) |
 | `VALIDATE_ENV` | `dotenv-linter` | `.env` / `.env.*` |

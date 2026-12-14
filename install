@@ -144,6 +144,7 @@ make_executable \
     "$SCRIPTS_DIR/run-pylint" \
     "$SCRIPTS_DIR/run-shellcheck" \
     "$SCRIPTS_DIR/run-shellcheck-libraries" \
+    "$SCRIPTS_DIR/run-zizmor" \
     "$SCRIPTS_DIR/verify-install" \
     "$REPO_DIR/check-setup" \
     "$REPO_DIR/acceptance-test" \
