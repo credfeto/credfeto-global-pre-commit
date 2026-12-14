@@ -219,6 +219,8 @@ $(git -C "${T}" rev-parse --show-toplevel)/.github/linters/zizmor.yml
     T="$(make_repo feature/run-zizmor-edge-names-test)"
     write_zizmor_stub
     local _name
+    # Sort order: the input-class order of the shell edge-case test policy
+    # (spaces, quotes, glob characters, leading dash, non-ASCII text)
     local -a _names=(
         ".github/workflows/with space.yml"
         ".github/workflows/quote'd \"name\".yml"
