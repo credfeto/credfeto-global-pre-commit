@@ -834,6 +834,29 @@ load test_helper
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
 }
 
+@test "staging .github/actionlint.yaml in non-hooks repo is rejected" {
+    local T
+    T="$(make_repo feature/actionlint-github-yaml-nonhooks-test)"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/.github"
+    printf 'self-hosted-runner:\n  labels: []\n' > "${T}/.github/actionlint.yaml"
+    git -C "${T}" add .pre-commit-config.yaml .github/actionlint.yaml
+    run_hook "${T}"
+    [ "${status}" -eq 1 ]
+}
+
+@test "adding a workflow named actionlint.yaml in a non-template repo is allowed" {
+    local T
+    T="$(make_repo feature/actionlint-yaml-workflow-nontemplate-test)"
+    git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
+    mkdir -p "${T}/.github/workflows"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    printf -- '---\nname: actionlint\n' > "${T}/.github/workflows/actionlint.yaml"
+    git -C "${T}" add .pre-commit-config.yaml .github/workflows/actionlint.yaml
+    run_hook "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
 @test "staging trivy.yaml in non-hooks repo is rejected" {
     local T
     T="$(make_repo feature/trivy-yaml-nonhooks-test)"

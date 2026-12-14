@@ -156,10 +156,12 @@ is_protected_everywhere_file() {
         # workflow or action named zizmor.yml or zizmor.yaml stays editable.
         zizmor.yml | .github/zizmor.yml) return 0 ;;
         zizmor.yaml | .github/zizmor.yaml) return 0 ;;
-        # Where actionlint reads its config; matched by path so a workflow
-        # named actionlint.yml stays editable. .github/linters/actionlint.yml
-        # is covered by the .github/linters/ arm above.
-        .github/actionlint.yml) return 0 ;;
+        # Where actionlint reads its config: .github/actionlint.yaml first
+        # (the name -init-config generates), then .github/actionlint.yml.
+        # Matched by path so a workflow named actionlint.yml or
+        # actionlint.yaml stays editable. .github/linters/actionlint.yml is
+        # covered by the .github/linters/ arm above.
+        .github/actionlint.yml | .github/actionlint.yaml) return 0 ;;
         # trivy reads trivy.yaml from the working directory (the repo root);
         # matched by path so a workflow named trivy.yaml stays editable.
         trivy.yaml) return 0 ;;
