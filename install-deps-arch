@@ -19,7 +19,7 @@ detect_arch
 # ── Locale ────────────────────────────────────────────────────────────────────
 LOCALES_MISSING=0
 for loc in en_GB.UTF-8 en_US.UTF-8; do
-    locale -a 2>/dev/null | grep -qi "${loc//UTF-8/utf8}" || {
+    grep -qi "${loc//UTF-8/utf8}" < <(locale -a 2>/dev/null) || {
         sudo sed -i "s/^#\($loc\)/\1/" /etc/locale.gen
         LOCALES_MISSING=1
     }
