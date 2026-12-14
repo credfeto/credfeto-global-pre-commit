@@ -60,9 +60,32 @@ fi
 _EXPECTED_DOTNET="$(readlink -f /usr/share/dotnet/dotnet 2>/dev/null || echo /usr/share/dotnet/dotnet)"
 _ACTUAL_DOTNET_BIN="$(command -v dotnet 2>/dev/null || true)"
 _ACTUAL_DOTNET_REAL="$(readlink -f "${_ACTUAL_DOTNET_BIN}" 2>/dev/null || echo "${_ACTUAL_DOTNET_BIN}")"
+
+# _path_without_foreign_dotnet <path>
+# Prints <path> without every directory that holds an executable dotnet not
+# resolving to _EXPECTED_DOTNET, so the first dotnet left (if any) is the
+# expected one. Removing only the first such directory left any later one for
+# the hook to find once the first was gone (#374). A directory whose dotnet is
+# the expected install (e.g. /usr/bin with a symlink to it) is kept.
+_path_without_foreign_dotnet() {
+    local _entry _candidate
+    local -a _entries _kept=()
+    IFS=':' read -r -a _entries <<< "$1"
+    for _entry in "${_entries[@]}"; do
+        _candidate="${_entry:-.}/dotnet"
+        if [ -f "${_candidate}" ] && [ -x "${_candidate}" ] \
+            && [ "$(readlink -f "${_candidate}" 2>/dev/null || echo "${_candidate}")" != "${_EXPECTED_DOTNET}" ]; then
+            continue
+        fi
+        _kept+=("${_entry}")
+    done
+    (IFS=':'; printf '%s' "${_kept[*]}")
+}
+
+# Hosts whose first dotnet is the expected one (or that have none) keep PATH
+# unchanged: the hook only checks the first dotnet it finds.
 if [ -n "${_ACTUAL_DOTNET_BIN}" ] && [ "${_ACTUAL_DOTNET_REAL}" != "${_EXPECTED_DOTNET}" ]; then
-    _DOTNET_DIR="$(dirname "${_ACTUAL_DOTNET_BIN}")"
-    TEST_PATH="$(printf '%s' "${PATH}" | tr ':' '\n' | grep -Fxv "${_DOTNET_DIR}" | tr '\n' ':' | sed 's/:$//')"
+    TEST_PATH="$(_path_without_foreign_dotnet "${PATH}")"
 else
     TEST_PATH="${PATH}"
 fi
