@@ -262,11 +262,11 @@ write_shared_cscleanup() {
     [ "${status}" -ne 0 ]
 }
 
-@test "check-setup gives the shared pipx install commands for a missing pre-commit, yamllint and flake8" {
+@test "check-setup gives the shared pipx install commands for a missing pre-commit, yamllint, flake8 and zizmor" {
     run_check_setup
 
     local _tool
-    for _tool in pre-commit yamllint flake8; do
+    for _tool in pre-commit yamllint flake8 zizmor; do
         [[ "${output}" == *"  ${_tool}: "*"(umask 022 && sudo env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin PIPX_MAN_DIR=/usr/local/share/man pipx install ${_tool}) && sudo chmod -R a+rX /opt/pipx"* ]] \
             || fail_with_run_output "${status}" "${output}" "any"
         [[ "${output}" != *"pip install ${_tool}"* ]] \
@@ -381,14 +381,12 @@ write_shared_cscleanup() {
         || fail_with_run_output "${status}" "${output}" "any"
 }
 
-@test "check-setup reports a missing zizmor and gives the shared pipx install command" {
+@test "check-setup reports a missing zizmor" {
     run_check_setup
     local _line
     _line="$(output_line 'VALIDATE_GITHUB_ACTIONS security: zizmor')"
 
     [[ "${_line}" == *"not installed"* ]] \
-        || fail_with_run_output "${status}" "${output}" "any"
-    [[ "${output}" == *"  zizmor: "*"(umask 022 && sudo env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin PIPX_MAN_DIR=/usr/local/share/man pipx install zizmor) && sudo chmod -R a+rX /opt/pipx"* ]] \
         || fail_with_run_output "${status}" "${output}" "any"
 }
 
