@@ -160,6 +160,9 @@ is_protected_everywhere_file() {
         # named actionlint.yml stays editable. .github/linters/actionlint.yml
         # is covered by the .github/linters/ arm above.
         .github/actionlint.yml) return 0 ;;
+        # trivy reads trivy.yaml from the working directory (the repo root);
+        # matched by path so a workflow named trivy.yaml stays editable.
+        trivy.yaml) return 0 ;;
     esac
     case "${1##*/}" in
         .shellcheckrc) return 0 ;;
@@ -207,7 +210,6 @@ is_protected_everywhere_file() {
         .snakefmt.toml) return 0 ;;
         .codespellrc) return 0 ;;
         .tflint.hcl) return 0 ;;
-        trivy.yaml) return 0 ;;
         .textlintrc) return 0 ;;
         # .yamllint.yml is the real filename in use (confirmed against
         # funfair-server-template); .yaml-lint.yml kept in case it's used
