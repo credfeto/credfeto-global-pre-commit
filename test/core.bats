@@ -755,6 +755,29 @@ load test_helper
     [ "${status}" -eq 1 ]
 }
 
+@test "staging .github/zizmor.yml in non-hooks repo is rejected" {
+    local T
+    T="$(make_repo feature/zizmor-github-yml-nonhooks-test)"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/.github"
+    printf 'rules: {}\n' > "${T}/.github/zizmor.yml"
+    git -C "${T}" add .pre-commit-config.yaml .github/zizmor.yml
+    run_hook "${T}"
+    [ "${status}" -eq 1 ]
+}
+
+@test "adding a workflow named zizmor.yml in a non-template repo is allowed" {
+    local T
+    T="$(make_repo feature/zizmor-workflow-nontemplate-test)"
+    git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
+    mkdir -p "${T}/.github/workflows"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    printf -- '---\nname: zizmor\n' > "${T}/.github/workflows/zizmor.yml"
+    git -C "${T}" add .pre-commit-config.yaml .github/workflows/zizmor.yml
+    run_hook "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
 @test "staging .gitattributes in non-hooks repo is rejected (was missing entirely)" {
     local T
     T="$(make_repo feature/gitattributes-nonhooks-test)"
