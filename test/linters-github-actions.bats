@@ -180,17 +180,23 @@ ZIZMOR_CONFIG='repos:
 
 RUN_ZIZMOR="${REPO_DIR}/src/scripts/run-zizmor"
 
+# write_zizmor_stub
+# Writes a zizmor stub that prints each argument on its own line and exits with
+# $ZIZMOR_STUB_EXIT (default 0), and prints the directory holding it for the
+# caller to put on PATH.
 write_zizmor_stub() {
+    local _shim_dir="${BATS_TEST_TMPDIR}/shim"
     # shellcheck disable=SC2016 # expanded by the stub when it runs, not here
-    write_tool "${BATS_TEST_TMPDIR}/shim" zizmor 'printf "%s\n" "$@"; exit "${ZIZMOR_STUB_EXIT:-0}"'
+    write_tool "${_shim_dir}" zizmor 'printf "%s\n" "$@"; exit "${ZIZMOR_STUB_EXIT:-0}"'
+    printf '%s' "${_shim_dir}"
 }
 
 @test "run-zizmor runs zizmor offline on the given files when the repo has no zizmor config" {
-    local T
+    local T _shim_dir
     T="$(make_repo feature/run-zizmor-no-config-test)"
-    write_zizmor_stub
+    _shim_dir="$(write_zizmor_stub)"
 
-    run_in_hook_env "${T}" "${BATS_TEST_TMPDIR}/shim:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml .github/actions/b/action.yml
+    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml .github/actions/b/action.yml
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     [ "${output}" = "--offline
@@ -199,13 +205,13 @@ write_zizmor_stub() {
 }
 
 @test "run-zizmor passes the repo's .github/linters/zizmor.yml to zizmor" {
-    local T
+    local T _shim_dir
     T="$(make_repo feature/run-zizmor-config-test)"
     mkdir -p "${T}/.github/linters"
     printf 'rules: {}\n' > "${T}/.github/linters/zizmor.yml"
-    write_zizmor_stub
+    _shim_dir="$(write_zizmor_stub)"
 
-    run_in_hook_env "${T}" "${BATS_TEST_TMPDIR}/shim:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml
+    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     [ "${output}" = "--offline
@@ -215,9 +221,9 @@ $(git -C "${T}" rev-parse --show-toplevel)/.github/linters/zizmor.yml
 }
 
 @test "run-zizmor passes file names with spaces, quotes, glob characters and non-ASCII text through unchanged" {
-    local T
+    local T _shim_dir
     T="$(make_repo feature/run-zizmor-edge-names-test)"
-    write_zizmor_stub
+    _shim_dir="$(write_zizmor_stub)"
     local _name
     # Sort order: the input-class order of the shell edge-case test policy
     # (spaces, quotes, glob characters, leading dash, non-ASCII text)
@@ -229,7 +235,7 @@ $(git -C "${T}" rev-parse --show-toplevel)/.github/linters/zizmor.yml
         ".github/workflows/caf$(printf '\303\251').yml"
     )
 
-    run_in_hook_env "${T}" "${BATS_TEST_TMPDIR}/shim:${TEST_PATH}" "${RUN_ZIZMOR}" "${_names[@]}"
+    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" "${_names[@]}"
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     local _expected="--offline"
@@ -241,11 +247,11 @@ ${_name}"
 }
 
 @test "run-zizmor exits with zizmor's findings exit status" {
-    local T
+    local T _shim_dir
     T="$(make_repo feature/run-zizmor-exit-status-test)"
-    write_zizmor_stub
+    _shim_dir="$(write_zizmor_stub)"
 
-    run_in_hook_env "${T}" "${BATS_TEST_TMPDIR}/shim:${TEST_PATH}" ZIZMOR_STUB_EXIT=13 "${RUN_ZIZMOR}" .github/workflows/a.yml
+    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" ZIZMOR_STUB_EXIT=13 "${RUN_ZIZMOR}" .github/workflows/a.yml
 
     [ "${status}" -eq 13 ] || fail_with_run_output "${status}" "${output}" 13
 }
