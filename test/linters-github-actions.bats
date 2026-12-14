@@ -36,6 +36,19 @@ ZIZMOR_CONFIG='repos:
         files: ^\.github/(workflows/.*|actions/.*/action)\.(yml|yaml)$
 '
 
+# Shared by the rejection test and the .github/linters/zizmor.yml ignore test,
+# so the ignore test always suppresses the very finding the rejection test sees.
+# shellcheck disable=SC2016 # a literal GitHub Actions expression, never expanded by the shell
+ZIZMOR_INJECTION_WORKFLOW='name: Broken
+on: issues
+permissions: {}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.event.issue.title }}"
+'
+
 # ── actionlint ────────────────────────────────────────────────────────────────
 
 @test "broken GitHub Actions workflow (undefined step output) is rejected" {
@@ -114,7 +127,7 @@ ZIZMOR_CONFIG='repos:
     T="$(make_repo feature/zizmor-broken-workflow-test)"
     printf '%s' "${ZIZMOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
     mkdir -p "${T}/.github/workflows"
-    printf "name: Broken\non: issues\npermissions: {}\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"\${{ github.event.issue.title }}\"\n" > "${T}/.github/workflows/broken.yml"
+    printf '%s' "${ZIZMOR_INJECTION_WORKFLOW}" > "${T}/.github/workflows/broken.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/workflows/broken.yml"
     run_hook "${T}"
     [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
@@ -167,7 +180,7 @@ ZIZMOR_CONFIG='repos:
     printf '%s' "${ZIZMOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
     mkdir -p "${T}/.github/linters" "${T}/.github/workflows"
     printf 'rules:\n  template-injection:\n    ignore:\n      - broken.yml\n' > "${T}/.github/linters/zizmor.yml"
-    printf "name: Broken\non: issues\npermissions: {}\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"\${{ github.event.issue.title }}\"\n" > "${T}/.github/workflows/broken.yml"
+    printf '%s' "${ZIZMOR_INJECTION_WORKFLOW}" > "${T}/.github/workflows/broken.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/workflows/broken.yml"
     run_hook "${T}"
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
