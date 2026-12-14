@@ -89,6 +89,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add acceptance test that die in lib/common.sh writes to stderr, not stdout (#265)
 - verify-install fails install and CI when a system hook's command is not an executable on PATH (#304)
 - Check BIND zone files with named-checkzone and the zone linter (#334)
+- TBD - to be finalized after review
 
 ### Fixed
 - Hooks get a UTF-8 locale when the caller sets LC_ALL=C, so ansible-lint no longer fails (#361)
