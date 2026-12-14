@@ -112,7 +112,6 @@ assert_shim_called() {
 
 @test "hook re-stages a sqlfluff fix to a SQL file with a C-quoted name" {
     local T _shim_dir
-    stub_tsqllint
 
     T="$(make_repo feature/non-ascii-sqlfluff)"
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
@@ -125,6 +124,7 @@ assert_shim_called() {
     printf 'SELECT 20;\n' > "${T}/qu\"ery.sql"
     git -C "${T}" add -- plain.sql 'qu"ery.sql'
     _shim_dir="$(make_shim sqlfluff '*.sql')"
+    stub_tsqllint "${_shim_dir}"
 
     run_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${BATS_TEST_TMPDIR}/xdg-cache"
 

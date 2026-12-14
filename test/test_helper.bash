@@ -218,17 +218,18 @@ write_tool() {
     "$(type -P chmod)" 0755 "$1/$2"
 }
 
-# stub_tsqllint
-# Puts a tsqllint stub that passes in $BATS_TEST_TMPDIR/shim and exports
+# stub_tsqllint <shim-dir>
+# Puts a tsqllint stub that passes in <shim-dir> and exports
 # DOTNET_TOOL_RUN_TSQLLINT=global, which tells lib/dotnet-tool.sh that tsqllint
 # is a global tool on PATH, so the hook's tsqllint step runs the stub once that
 # directory is on PATH. A host with dotnet on PATH therefore never consults its
 # own tsqllint install (a repo under the test tmpdir cannot see a local tool
 # manifest in $HOME), and one without dotnet skips the step, so either way only
-# the test's sqlfluff shim acts on the SQL files. Call it in the test body, not
-# a subshell, so the export reaches the hook.
+# the test's sqlfluff shim acts on the SQL files. Pass the directory the test
+# puts on the hook's PATH (the one its shim helper returned), and call it in the
+# test body, not a subshell, so the export reaches the hook.
 stub_tsqllint() {
-    write_tool "${BATS_TEST_TMPDIR}/shim" tsqllint
+    write_tool "${1:?stub_tsqllint: shim directory required}" tsqllint
     export DOTNET_TOOL_RUN_TSQLLINT=global
 }
 
