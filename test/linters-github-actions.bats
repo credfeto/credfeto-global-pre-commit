@@ -202,8 +202,9 @@ write_zizmor_stub() {
     run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml .github/actions/b/action.yml
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [ "${output}" = "3
+    [ "${output}" = "4
 [--offline]
+[--]
 [.github/workflows/a.yml]
 [.github/actions/b/action.yml]" ] || fail_with_run_output "${status}" "${output}" 0
 }
@@ -218,10 +219,11 @@ write_zizmor_stub() {
     run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [ "${output}" = "4
+    [ "${output}" = "5
 [--offline]
 [--config]
 [$(git -C "${T}" rev-parse --show-toplevel)/.github/linters/zizmor.yml]
+[--]
 [.github/workflows/a.yml]" ] || fail_with_run_output "${status}" "${output}" 0
 }
 
@@ -236,7 +238,7 @@ write_zizmor_stub() {
         ".github/workflows/with space.yml"
         ".github/workflows/quote'd \"name\".yml"
         ".github/workflows/glob*?[ab].yml"
-        ".github/workflows/-leading-dash.yml"
+        "-leading-dash.yml"
         ".github/workflows/new"$'\n'"line.yml"
         ".github/workflows/caf$(printf '\303\251').yml"
     )
@@ -244,8 +246,9 @@ write_zizmor_stub() {
     run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" "${_names[@]}"
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    local _expected="$((${#_names[@]} + 1))
-[--offline]"
+    local _expected="$((${#_names[@]} + 2))
+[--offline]
+[--]"
     for _name in "${_names[@]}"; do
         _expected="${_expected}
 [${_name}]"
@@ -261,8 +264,9 @@ write_zizmor_stub() {
     run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}"
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [ "${output}" = "1
-[--offline]" ] || fail_with_run_output "${status}" "${output}" 0
+    [ "${output}" = "2
+[--offline]
+[--]" ] || fail_with_run_output "${status}" "${output}" 0
 }
 
 # The empty argument is last, where an output of one bare line per argument
@@ -275,8 +279,9 @@ write_zizmor_stub() {
     run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml ''
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [ "${output}" = "3
+    [ "${output}" = "4
 [--offline]
+[--]
 [.github/workflows/a.yml]
 []" ] || fail_with_run_output "${status}" "${output}" 0
 }
