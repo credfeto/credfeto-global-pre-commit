@@ -98,6 +98,26 @@ pipx_ensure() {
     make_tree_readable_by_all "$PIPX_SHARED_HOME"
 }
 
+# Prints the latest release tag of a GitHub repository, without a leading v.
+# Sends GITHUB_TOKEN (or, when that is unset or empty, GH_TOKEN) as a bearer
+# token when one is set, because the unauthenticated API allows only 60
+# requests an hour per IP, which shared CI runners exhaust. The header reaches
+# curl as a config on stdin from a here-document, so the token is never on
+# curl's command line (and so in a process listing), never in a set -x trace
+# (which shows neither here-document bodies nor the :+ tests below) and never
+# in curl's error messages. Without a token the request is sent as before.
+#   $1 = GitHub owner/repo (e.g. rhysd/actionlint)
+github_latest_release_version() {
+    local url="https://api.github.com/repos/$1/releases/latest"
+    if [ -n "${GITHUB_TOKEN:+set}${GH_TOKEN:+set}" ]; then
+        curl -sSf -K - "$url" <<EOF
+header = "Authorization: Bearer ${GITHUB_TOKEN:-${GH_TOKEN:-}}"
+EOF
+    else
+        curl -sSf "$url"
+    fi | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'].lstrip('v'))"
+}
+
 # Fetch the latest release tag from GitHub and install the binary to /usr/local/bin.
 # Skips if the command is already installed and functional.
 #   $1 = command name
@@ -112,9 +132,7 @@ install_github_release() {
         return
     fi
     local ver
-    ver=$(curl -sSf "https://api.github.com/repos/${repo}/releases/latest" \
-        | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'].lstrip('v'))") \
-        || die "failed to fetch $cmd version"
+    ver=$(github_latest_release_version "$repo") || die "failed to fetch $cmd version"
     local asset="${asset_tmpl//VERSION/$ver}"
     asset="${asset//UARCH/$ARCH_UNAME}"
     asset="${asset//ARCH/$ARCH_GO}"
@@ -176,8 +194,7 @@ install_release_linters() {
 # Requires: detect_arch called beforehand (sets ARCH_GO).
 install_shared_actionlint() {
     local ver
-    ver=$(curl -sSf https://api.github.com/repos/rhysd/actionlint/releases/latest \
-        | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'].lstrip('v'))") \
+    ver=$(github_latest_release_version rhysd/actionlint) \
         || die "failed to fetch the latest actionlint version"
     # A missing or broken shared copy means install, so a failed probe must not
     # trip the callers' errexit and pipefail.

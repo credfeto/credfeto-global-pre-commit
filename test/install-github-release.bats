@@ -5,7 +5,9 @@
 # never applied), the binary is installed into /usr/local/bin with an explicit
 # 0755 mode (so the caller's restrictive umask, which sudo keeps, cannot leave
 # it unusable by others), and the temporary directory is removed whether the
-# install succeeds, fails or is interrupted.
+# install succeeds, fails or is interrupted. The latest-release lookup sends
+# GITHUB_TOKEN as a bearer header on curl's stdin when it is set, and no
+# Authorization header when no token is set.
 #
 # Never runs real sudo or touches /usr/local/bin: sudo, curl and install are
 # fakes on PATH, and the fake install only records what it was asked to do.
@@ -15,11 +17,18 @@ load test_helper
 bats_require_minimum_version 1.5.0
 
 setup() {
+    # A token in the caller's environment would be sent by every release
+    # lookup; tests that need one set it themselves.
+    unset GITHUB_TOKEN GH_TOKEN
     FAKE_BIN="${BATS_TEST_TMPDIR}/bin"
     write_fake_sudo "${FAKE_BIN}"
 
     cat > "${FAKE_BIN}/curl" <<'EOF'
 #!/bin/sh
+printf '%s\n' "$*" >> "$FAKE_CURL_ARGV_LOG"
+case " $* " in
+    *" -K - "*) cat >> "$FAKE_CURL_CONFIG_LOG" ;;
+esac
 _out=""
 while [ $# -gt 0 ]; do
     [ "$1" = -o ] && _out="$2"
@@ -54,7 +63,10 @@ EOF
     export FAKE_CURL_OUTPUT_PATH="${BATS_TEST_TMPDIR}/curl-output-path"
     export FAKE_INSTALL_ARGS="${BATS_TEST_TMPDIR}/install-args"
     export FAKE_INSTALLED_CONTENT="${BATS_TEST_TMPDIR}/installed-content"
+    export FAKE_CURL_ARGV_LOG="${BATS_TEST_TMPDIR}/curl-argv.log"
+    export FAKE_CURL_CONFIG_LOG="${BATS_TEST_TMPDIR}/curl-config.log"
     : > "${FAKE_SUDO_LOG}"
+    : > "${FAKE_CURL_ARGV_LOG}"
 }
 
 # run_release_install <asset template> [binary]
@@ -200,4 +212,30 @@ EOF
     [[ "${output}" == *"failed to create a temporary directory for fake-release-tool"* ]]
     [ ! -e "${FAKE_CURL_OUTPUT_PATH}" ]
     [ ! -e "${FAKE_INSTALL_ARGS}" ]
+}
+
+# The first curl call: the latest-release lookup.
+release_lookup_args() {
+    head -n 1 "${FAKE_CURL_ARGV_LOG}"
+}
+
+@test "release lookup sends GITHUB_TOKEN as a bearer header on stdin, never in curl's arguments or output" {
+    local _token=fake-github-token-for-acceptance-tests
+    export GITHUB_TOKEN="${_token}"
+
+    run_binary_install
+
+    [ "${status}" -eq 0 ]
+    grep -Fxq "header = \"Authorization: Bearer ${_token}\"" "${FAKE_CURL_CONFIG_LOG}"
+    [ "$(release_lookup_args)" = "-sSf -K - https://api.github.com/repos/example/fake-release-tool/releases/latest" ]
+    [[ "$(cat "${FAKE_CURL_ARGV_LOG}")" != *"${_token}"* ]]
+    [[ "${output}" != *"${_token}"* ]]
+}
+
+@test "release lookup sends no Authorization header when neither token is set" {
+    run_binary_install
+
+    [ "${status}" -eq 0 ]
+    [ "$(release_lookup_args)" = "-sSf https://api.github.com/repos/example/fake-release-tool/releases/latest" ]
+    [ ! -e "${FAKE_CURL_CONFIG_LOG}" ]
 }

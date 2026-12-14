@@ -50,8 +50,12 @@ jobs:
         shell: bash
         # install ends by running src/scripts/verify-install, so the step fails
         # when any language: system hook's command is missing from the runner
-        # or a wrapper it names is missing or not executable.
+        # or a wrapper it names is missing or not executable. The token
+        # authenticates the GitHub latest-release lookups, which would
+        # otherwise share the runner IP's 60-an-hour unauthenticated limit.
         run: ./install
+        env:
+          GITHUB_TOKEN: "${{github.token}}"
 
       - name: "Run Acceptance Tests"
         shell: bash
