@@ -89,7 +89,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add acceptance test that die in lib/common.sh writes to stderr, not stdout (#265)
 - verify-install fails install and CI when a system hook's command is not an executable on PATH (#304)
 - Check BIND zone files with named-checkzone and the zone linter (#334)
-- TBD - to be finalized after review
+- Run the zizmor GitHub Actions security scanner on workflows and composite actions, offline (#368)
+- zizmor is installed for all users via pipx in install-deps-arch/-debian and checked by check-setup
 
 ### Fixed
 - Hooks get a UTF-8 locale when the caller sets LC_ALL=C, so ansible-lint no longer fails (#361)
@@ -187,6 +188,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Benchmark name check detects Benchmark<T>()/BenchmarkAsync<T>() calls, even after await (#363)
 - Benchmark name check matches BenchmarkRunner.Run only on a word boundary (#363)
 - Set persist-credentials: false on checkout steps in own workflows (#369)
+- Fix shellcheck SC2337 pipefail race in the install-deps locale checks
+- Fix SQL hook tests failing on hosts with dotnet and tsqllint installed
+- Fix hook-locale LANG test failing when the caller exports LC_ALL
+- zizmor.yml is protected only at its config locations, so a workflow of that name is not blocked
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
