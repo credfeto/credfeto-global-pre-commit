@@ -152,9 +152,14 @@ is_protected_everywhere_file() {
         # (see credfeto-gitignore-management); a nested .gitignore (e.g.
         # src/.gitignore) is genuinely repo-specific and stays editable.
         .gitignore) return 0 ;;
-        # The two places zizmor looks for its own config; matched by path so a
-        # workflow or action named zizmor.yml stays editable.
+        # The places zizmor looks for its own config; matched by path so a
+        # workflow or action named zizmor.yml or zizmor.yaml stays editable.
         zizmor.yml | .github/zizmor.yml) return 0 ;;
+        zizmor.yaml | .github/zizmor.yaml) return 0 ;;
+        # Where actionlint reads its config; matched by path so a workflow
+        # named actionlint.yml stays editable. .github/linters/actionlint.yml
+        # is covered by the .github/linters/ arm above.
+        .github/actionlint.yml) return 0 ;;
     esac
     case "${1##*/}" in
         .shellcheckrc) return 0 ;;
@@ -169,8 +174,6 @@ is_protected_everywhere_file() {
         .stylelintrc.json) return 0 ;;
         .hadolint.yml | .hadolint.yaml) return 0 ;;
         .editorconfig-checker.json) return 0 ;;
-        actionlint.yml) return 0 ;;
-        zizmor.yaml) return 0 ;;
         # .gitleaks (no extension) is the real filename in use (confirmed
         # against funfair-server-template); .gitleaks.toml kept in case it's
         # used elsewhere -- neither was actually being matched before (issue

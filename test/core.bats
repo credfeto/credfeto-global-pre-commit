@@ -778,6 +778,62 @@ load test_helper
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
 }
 
+@test "staging zizmor.yaml in non-hooks repo is rejected" {
+    local T
+    T="$(make_repo feature/zizmor-yaml-nonhooks-test)"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    printf 'rules: {}\n' > "${T}/zizmor.yaml"
+    git -C "${T}" add .pre-commit-config.yaml zizmor.yaml
+    run_hook "${T}"
+    [ "${status}" -eq 1 ]
+}
+
+@test "staging .github/zizmor.yaml in non-hooks repo is rejected" {
+    local T
+    T="$(make_repo feature/zizmor-github-yaml-nonhooks-test)"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/.github"
+    printf 'rules: {}\n' > "${T}/.github/zizmor.yaml"
+    git -C "${T}" add .pre-commit-config.yaml .github/zizmor.yaml
+    run_hook "${T}"
+    [ "${status}" -eq 1 ]
+}
+
+@test "adding a workflow named zizmor.yaml in a non-template repo is allowed" {
+    local T
+    T="$(make_repo feature/zizmor-yaml-workflow-nontemplate-test)"
+    git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
+    mkdir -p "${T}/.github/workflows"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    printf -- '---\nname: zizmor\n' > "${T}/.github/workflows/zizmor.yaml"
+    git -C "${T}" add .pre-commit-config.yaml .github/workflows/zizmor.yaml
+    run_hook "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+@test "staging .github/actionlint.yml in non-hooks repo is rejected" {
+    local T
+    T="$(make_repo feature/actionlint-github-yml-nonhooks-test)"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/.github"
+    printf 'self-hosted-runner:\n  labels: []\n' > "${T}/.github/actionlint.yml"
+    git -C "${T}" add .pre-commit-config.yaml .github/actionlint.yml
+    run_hook "${T}"
+    [ "${status}" -eq 1 ]
+}
+
+@test "adding a workflow named actionlint.yml in a non-template repo is allowed" {
+    local T
+    T="$(make_repo feature/actionlint-workflow-nontemplate-test)"
+    git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
+    mkdir -p "${T}/.github/workflows"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    printf -- '---\nname: actionlint\n' > "${T}/.github/workflows/actionlint.yml"
+    git -C "${T}" add .pre-commit-config.yaml .github/workflows/actionlint.yml
+    run_hook "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
 @test "staging .gitattributes in non-hooks repo is rejected (was missing entirely)" {
     local T
     T="$(make_repo feature/gitattributes-nonhooks-test)"
