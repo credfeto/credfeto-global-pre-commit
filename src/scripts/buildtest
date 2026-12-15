@@ -170,12 +170,8 @@ DACPAC_ONLY_SCRIPT="$SCRIPT_DIR/dacpac-only-solution"
 # shellcheck source=src/scripts/lib/dotnet-sdk-check.sh
 . "$SCRIPT_DIR/lib/dotnet-sdk-check.sh"
 
-# grep's --include takes a glob with no case-insensitive option, so this
-# matches .csproj in any case, as the project discovery above does.
-CSPROJ_GLOB="*.[cC][sS][pP][rR][oO][jJ]"
-
 PACK=0
-HAS_PACKED=$(grep -R "<IsPackable>true</IsPackable>" . --include "$CSPROJ_GLOB" | head -1)
+HAS_PACKED=$(grep -R "<IsPackable>true</IsPackable>" . --include "*.csproj" | head -1)
 if [ -n "$HAS_PACKED" ]; then
   PACK=1
 fi
@@ -340,7 +336,7 @@ AFFECTED_EOF
   fi
 fi
 
-PUBLISHABLE=$(grep -Rl "<IsPublishable>true</IsPublishable>" . --include "$CSPROJ_GLOB")
+PUBLISHABLE=$(grep -Rl "<IsPublishable>true</IsPublishable>" . --include "*.csproj")
 if [ -n "$PUBLISHABLE" ]; then
   info "Publishing..."
   PLATFORM=$(dotnet --info 2>/dev/null | grep -E "RID:" | awk '{print $2}')
@@ -393,7 +389,7 @@ if [ "$PACK" = "1" ]; then
   info "Packing..."
   # Each packable project is packed on its own so its time can be reported.
   # --no-build reuses the build above rather than compiling every project again.
-  PACKABLE=$(grep -R -l "<IsPackable>true</IsPackable>" . --include "$CSPROJ_GLOB")
+  PACKABLE=$(grep -R -l "<IsPackable>true</IsPackable>" . --include "*.csproj")
   while IFS= read -r project; do
     [ -n "$project" ] || continue
     _pack_started=$(date +%s)
