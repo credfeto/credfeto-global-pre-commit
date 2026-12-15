@@ -306,12 +306,16 @@ EOF
     } > "$1"
 }
 
-# assert_token_sent_privately <token>
-# Succeeds when the suite's fake curl was sent the bearer header for <token> on
-# stdin and <token> is in neither curl's arguments nor the run's output. The
-# fake curl (see write_recording_fake_curl) appends its arguments to
+# assert_token_sent_privately <token> <url>
+# Succeeds when the suite's fake curl made its first call, the release lookup,
+# with exactly the arguments -sSf -K - <url>, was sent the bearer header for
+# <token> on stdin, and <token> is in neither curl's arguments nor the run's
+# output. Only the first call's arguments are compared, as downloads may follow
+# it. The fake curl (see write_recording_fake_curl) appends its arguments to
 # $CURL_ARGV_LOG and any config it reads from stdin (-K -) to $CURL_CONFIG_LOG.
 assert_token_sent_privately() {
+    [ "$(head -n 1 "${CURL_ARGV_LOG}")" = "-sSf -K - $2" ] \
+        || fail_test "unexpected curl arguments: $(cat "${CURL_ARGV_LOG}")"
     grep -Fxq "header = \"Authorization: Bearer $1\"" "${CURL_CONFIG_LOG}" \
         || fail_test "bearer header for $1 not sent: $(cat "${CURL_CONFIG_LOG}" 2>&1)"
     [[ "$(cat "${CURL_ARGV_LOG}")" != *"$1"* ]] \

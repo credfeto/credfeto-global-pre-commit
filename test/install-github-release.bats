@@ -209,19 +209,14 @@ EOF
     [ ! -e "${FAKE_INSTALL_ARGS}" ]
 }
 
-# The first curl call: the latest-release lookup.
-release_lookup_args() {
-    head -n 1 "${CURL_ARGV_LOG}"
-}
-
 @test "release lookup sends GITHUB_TOKEN as a bearer header on stdin, never in curl's arguments or output" {
     export GITHUB_TOKEN="${FAKE_GITHUB_TOKEN}"
 
     run_binary_install
 
     [ "${status}" -eq 0 ]
-    assert_token_sent_privately "${FAKE_GITHUB_TOKEN}"
-    [ "$(release_lookup_args)" = "-sSf -K - https://api.github.com/repos/example/fake-release-tool/releases/latest" ]
+    assert_token_sent_privately "${FAKE_GITHUB_TOKEN}" \
+        https://api.github.com/repos/example/fake-release-tool/releases/latest
 }
 
 @test "release lookup sends no Authorization header when neither token is set" {
