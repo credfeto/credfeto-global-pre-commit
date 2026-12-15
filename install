@@ -116,37 +116,41 @@ make_executable() {
     done
 }
 
+# Sort order: by directory (hooks, then scripts, then the repository root);
+# hooks in the order git runs them for a commit and push, the rest
+# alphabetical, ascending, case-insensitive
 make_executable \
     "$HOOKS_DIR/pre-commit" \
     "$HOOKS_DIR/commit-msg" \
     "$HOOKS_DIR/pre-push" \
-    "$SCRIPTS_DIR/buildtest" \
     "$SCRIPTS_DIR/benchmark-test-affected" \
-    "$SCRIPTS_DIR/check-benchmark-project-names" \
-    "$SCRIPTS_DIR/latest-target-framework" \
-    "$SCRIPTS_DIR/dacpac-only-solution" \
     "$SCRIPTS_DIR/buildcheck" \
+    "$SCRIPTS_DIR/buildtest" \
+    "$SCRIPTS_DIR/check-ascii-filenames" \
+    "$SCRIPTS_DIR/check-benchmark-project-names" \
     "$SCRIPTS_DIR/check-changelog" \
     "$SCRIPTS_DIR/check-compose-volumes" \
-    "$SCRIPTS_DIR/check-identity" \
-    "$SCRIPTS_DIR/check-ascii-filenames" \
-    "$SCRIPTS_DIR/check-ignored-files" \
     "$SCRIPTS_DIR/check-funfair-props" \
+    "$SCRIPTS_DIR/check-identity" \
+    "$SCRIPTS_DIR/check-ignored-files" \
     "$SCRIPTS_DIR/check-merge-commits" \
-    "$SCRIPTS_DIR/check-reference-repo" \
-    "$SCRIPTS_DIR/clean-package-lock-registry" \
     "$SCRIPTS_DIR/check-msbuild-path-separator" \
+    "$SCRIPTS_DIR/check-reference-repo" \
     "$SCRIPTS_DIR/check-zone-files" \
     "$SCRIPTS_DIR/check-zone-names" \
-    "$SCRIPTS_DIR/run-eslint" \
-    "$SCRIPTS_DIR/run-stylelint" \
+    "$SCRIPTS_DIR/clean-package-lock-registry" \
+    "$SCRIPTS_DIR/dacpac-only-solution" \
+    "$SCRIPTS_DIR/latest-target-framework" \
     "$SCRIPTS_DIR/run-bats" \
+    "$SCRIPTS_DIR/run-eslint" \
     "$SCRIPTS_DIR/run-pylint" \
     "$SCRIPTS_DIR/run-shellcheck" \
     "$SCRIPTS_DIR/run-shellcheck-libraries" \
+    "$SCRIPTS_DIR/run-stylelint" \
+    "$SCRIPTS_DIR/run-zizmor" \
     "$SCRIPTS_DIR/verify-install" \
-    "$REPO_DIR/check-setup" \
     "$REPO_DIR/acceptance-test" \
+    "$REPO_DIR/check-setup" \
     "$REPO_DIR/install-deps-arch" \
     "$REPO_DIR/install-deps-debian"
 

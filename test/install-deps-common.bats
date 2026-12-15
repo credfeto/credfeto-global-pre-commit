@@ -753,18 +753,18 @@ exec \"${_shared}/cscleanup\" \"\$@\""
 # Writes the fakes install_shared_actionlint needs: a recording sudo, a fake
 # curl that prints a GitHub latest-release response for v1.7.12 and writes a
 # stand-in tarball and its checksums file for -o downloads, failing for a URL
-# containing FAKE_CURL_FAIL, a fake tar that records its arguments and writes a
-# stand-in actionlint, and a recording install (see write_install_fake). A
-# shared actionlint reporting <installed version> is written unless it is
-# empty. The real sha256sum checks the stand-in tarball, whose listed checksum
+# containing FAKE_CURL_FAIL, and that records its arguments and any config
+# read from stdin (-K -) as write_recording_fake_curl describes, a fake tar that
+# records its arguments and writes a stand-in actionlint, and a recording
+# install (see write_install_fake). A shared actionlint reporting <installed
+# version> is written unless it is empty. The real sha256sum checks the stand-in tarball, whose listed checksum
 # is wrong when FAKE_BAD_CHECKSUM is set.
 write_actionlint_fakes() {
     write_fake_sudo "${FAKE_BIN}"
     export FAKE_SUDO_LOG="${CALL_LOG}"
     export SHARED_BIN_DIR_TEST_OVERRIDE="${BATS_TEST_TMPDIR}/usr/local/bin"
     mkdir -p "${SHARED_BIN_DIR_TEST_OVERRIDE}"
-    cat > "${FAKE_BIN}/curl" <<'EOF'
-#!/bin/sh
+    write_recording_fake_curl "${FAKE_BIN}/curl" <<'EOF'
 for _arg in "$@"; do
     case "$_arg" in
         https://*) _url="$_arg" ;;
@@ -799,7 +799,7 @@ EOF
 printf 'tar %s root=%s\n' "$*" "${FAKE_SUDO_AS_ROOT:-}" >> "$CALL_LOG"
 printf '#!/bin/sh\necho 1.7.12\n' > "$4/$5"
 EOF
-    "$(type -P chmod)" +x "${FAKE_BIN}/curl" "${FAKE_BIN}/tar"
+    "$(type -P chmod)" +x "${FAKE_BIN}/tar"
     write_install_fake
     if [ -n "$1" ]; then
         write_tool "${SHARED_BIN_DIR_TEST_OVERRIDE}" actionlint "echo $1"
@@ -920,6 +920,152 @@ run_actionlint_strict() {
     [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
     [[ "${output}" == *"failed to fetch the latest actionlint version"* ]]
     [[ "$(calls)" != *"install -m"* ]] || fail_test "actionlint installed: $(calls)"
+}
+
+@test "install_shared_actionlint sends GITHUB_TOKEN as a bearer header on stdin, never in curl's arguments or output" {
+    write_actionlint_fakes 1.7.12
+
+    GITHUB_TOKEN="${FAKE_GITHUB_TOKEN}" ARCH_GO=amd64 run_helper install_shared_actionlint
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_token_sent_privately "${FAKE_GITHUB_TOKEN}" https://api.github.com/repos/rhysd/actionlint/releases/latest
+    [ "$(wc -l < "${CURL_ARGV_LOG}")" -eq 1 ] || fail_test "curl called more than once: $(cat "${CURL_ARGV_LOG}")"
+}
+
+@test "install_shared_actionlint sends GH_TOKEN as a bearer header when GITHUB_TOKEN is unset" {
+    write_actionlint_fakes 1.7.12
+
+    GH_TOKEN="${FAKE_GH_TOKEN}" ARCH_GO=amd64 run_helper install_shared_actionlint
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_token_sent_privately "${FAKE_GH_TOKEN}" https://api.github.com/repos/rhysd/actionlint/releases/latest
+}
+
+@test "install_shared_actionlint sends GH_TOKEN as a bearer header when GITHUB_TOKEN is empty" {
+    write_actionlint_fakes 1.7.12
+
+    GITHUB_TOKEN="" GH_TOKEN="${FAKE_GH_TOKEN}" ARCH_GO=amd64 run_helper install_shared_actionlint
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_token_sent_privately "${FAKE_GH_TOKEN}" https://api.github.com/repos/rhysd/actionlint/releases/latest
+}
+
+@test "install_shared_actionlint prefers GITHUB_TOKEN over GH_TOKEN when both are set" {
+    write_actionlint_fakes 1.7.12
+
+    GITHUB_TOKEN="${FAKE_GITHUB_TOKEN}" GH_TOKEN="${FAKE_GH_TOKEN}" ARCH_GO=amd64 \
+        run_helper install_shared_actionlint
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_token_sent_privately "${FAKE_GITHUB_TOKEN}" https://api.github.com/repos/rhysd/actionlint/releases/latest
+    [[ "$(cat "${CURL_CONFIG_LOG}")" != *"${FAKE_GH_TOKEN}"* ]] \
+        || fail_test "GH_TOKEN sent although GITHUB_TOKEN is set: $(cat "${CURL_CONFIG_LOG}")"
+}
+
+@test "install_shared_actionlint sends no Authorization header when neither token is set" {
+    write_actionlint_fakes 1.7.12
+
+    ARCH_GO=amd64 run_helper install_shared_actionlint
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_no_token_sent https://api.github.com/repos/rhysd/actionlint/releases/latest
+    [ "$(wc -l < "${CURL_ARGV_LOG}")" -eq 1 ] || fail_test "curl called more than once: $(cat "${CURL_ARGV_LOG}")"
+}
+
+@test "install_shared_actionlint sends no Authorization header when both tokens are empty" {
+    write_actionlint_fakes 1.7.12
+
+    GITHUB_TOKEN="" GH_TOKEN="" ARCH_GO=amd64 run_helper install_shared_actionlint
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_no_token_sent https://api.github.com/repos/rhysd/actionlint/releases/latest
+    [ "$(wc -l < "${CURL_ARGV_LOG}")" -eq 1 ] || fail_test "curl called more than once: $(cat "${CURL_ARGV_LOG}")"
+}
+
+@test "install_shared_actionlint keeps GITHUB_TOKEN out of a set -x trace" {
+    write_actionlint_fakes 1.7.12
+
+    # shellcheck disable=SC2016 # expanded by the inner bash, not here
+    GITHUB_TOKEN="${FAKE_GITHUB_TOKEN}" run env --default-signal=INT PATH="${FAKE_BIN}" HOME="${FAKE_HOME}" \
+        ARCH_GO=amd64 "${BASH}" -c '
+        . "$1"
+        set -x
+        install_shared_actionlint
+    ' _ "${REPO_DIR}/lib/common.sh"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "${output}" == *"+ curl -sSf -K - https://api.github.com/repos/rhysd/actionlint/releases/latest"* ]] \
+        || fail_with_run_output "${status}" "${output}" "a traced authenticated curl"
+    assert_token_sent_privately "${FAKE_GITHUB_TOKEN}" https://api.github.com/repos/rhysd/actionlint/releases/latest
+}
+
+@test "install_shared_actionlint keeps GITHUB_TOKEN out of its error output when the lookup fails" {
+    write_actionlint_fakes ""
+
+    GITHUB_TOKEN="${FAKE_GITHUB_TOKEN}" FAKE_CURL_FAIL=api.github.com ARCH_GO=amd64 \
+        run_helper install_shared_actionlint
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"failed to fetch the latest actionlint version"* ]] \
+        || fail_with_run_output "${status}" "${output}" 1
+    assert_token_sent_privately "${FAKE_GITHUB_TOKEN}" https://api.github.com/repos/rhysd/actionlint/releases/latest
+}
+
+@test "install_shared_actionlint retries the lookup once unauthenticated, with a warning, when GitHub rejects the token with 401" {
+    write_actionlint_fakes 1.7.12
+    local _url=https://api.github.com/repos/rhysd/actionlint/releases/latest
+
+    GITHUB_TOKEN="${FAKE_GITHUB_TOKEN}" FAKE_CURL_AUTH_STATUS=401 ARCH_GO=amd64 \
+        run_helper install_shared_actionlint
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "${output}" == *"warning: GitHub rejected the token (HTTP 401); retrying the rhysd/actionlint release lookup unauthenticated"* ]] \
+        || fail_with_run_output "${status}" "${output}" "a retry warning"
+    [[ "${output}" == *"actionlint 1.7.12 already installed in ${SHARED_BIN_DIR_TEST_OVERRIDE}, skipping"* ]] \
+        || fail_with_run_output "${status}" "${output}" "the version from the unauthenticated retry"
+    assert_token_sent_privately "${FAKE_GITHUB_TOKEN}" "${_url}"
+    [ "$(sed -n 2p "${CURL_ARGV_LOG}")" = "-sSf ${_url}" ] \
+        || fail_test "no unauthenticated retry: $(cat "${CURL_ARGV_LOG}")"
+    [ "$(wc -l < "${CURL_ARGV_LOG}")" -eq 2 ] || fail_test "curl not called exactly twice: $(cat "${CURL_ARGV_LOG}")"
+}
+
+@test "install_shared_actionlint fails without retrying when GitHub refuses the token with a status other than 401" {
+    write_actionlint_fakes ""
+
+    GITHUB_TOKEN="${FAKE_GITHUB_TOKEN}" FAKE_CURL_AUTH_STATUS=403 ARCH_GO=amd64 \
+        run_helper install_shared_actionlint
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"failed to fetch the latest actionlint version"* ]] \
+        || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" != *"retrying"* ]] || fail_with_run_output "${status}" "${output}" "no retry warning"
+    assert_token_sent_privately "${FAKE_GITHUB_TOKEN}" https://api.github.com/repos/rhysd/actionlint/releases/latest
+    [ "$(wc -l < "${CURL_ARGV_LOG}")" -eq 1 ] || fail_test "curl called more than once: $(cat "${CURL_ARGV_LOG}")"
+}
+
+@test "install_shared_actionlint fails without retrying when the lookup fails and no token is set" {
+    write_actionlint_fakes ""
+
+    FAKE_CURL_FAIL=api.github.com ARCH_GO=amd64 \
+        run_helper install_shared_actionlint
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"failed to fetch the latest actionlint version"* ]] \
+        || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" != *"retrying"* ]] || fail_with_run_output "${status}" "${output}" "no retry warning"
+    assert_no_token_sent https://api.github.com/repos/rhysd/actionlint/releases/latest
+    [ "$(wc -l < "${CURL_ARGV_LOG}")" -eq 1 ] || fail_test "curl called more than once: $(cat "${CURL_ARGV_LOG}")"
+}
+
+@test "install_shared_actionlint fails without retrying when the authenticated lookup fails before any HTTP status" {
+    write_actionlint_fakes ""
+
+    GITHUB_TOKEN="${FAKE_GITHUB_TOKEN}" FAKE_CURL_FAIL=api.github.com ARCH_GO=amd64 \
+        run_helper install_shared_actionlint
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" != *"retrying"* ]] || fail_with_run_output "${status}" "${output}" "no retry warning"
+    [ "$(wc -l < "${CURL_ARGV_LOG}")" -eq 1 ] || fail_test "curl called more than once: $(cat "${CURL_ARGV_LOG}")"
 }
 
 @test "install_shared_actionlint fails, without installing, when the tarball download fails" {

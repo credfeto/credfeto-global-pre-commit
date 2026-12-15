@@ -5,7 +5,10 @@
 # never applied), the binary is installed into /usr/local/bin with an explicit
 # 0755 mode (so the caller's restrictive umask, which sudo keeps, cannot leave
 # it unusable by others), and the temporary directory is removed whether the
-# install succeeds, fails or is interrupted.
+# install succeeds, fails or is interrupted. The latest-release lookup sends
+# GITHUB_TOKEN as a bearer header on curl's stdin when it is set, and no
+# Authorization header when no token is set. (The retry without the token after
+# a 401 is covered in install-deps-common.bats.)
 #
 # Never runs real sudo or touches /usr/local/bin: sudo, curl and install are
 # fakes on PATH, and the fake install only records what it was asked to do.
@@ -18,8 +21,7 @@ setup() {
     FAKE_BIN="${BATS_TEST_TMPDIR}/bin"
     write_fake_sudo "${FAKE_BIN}"
 
-    cat > "${FAKE_BIN}/curl" <<'EOF'
-#!/bin/sh
+    write_recording_fake_curl "${FAKE_BIN}/curl" <<'EOF'
 _out=""
 while [ $# -gt 0 ]; do
     [ "$1" = -o ] && _out="$2"
@@ -45,7 +47,7 @@ EOF
 printf '%s\n' "$*" > "$FAKE_INSTALL_ARGS"
 cat "$3" > "$FAKE_INSTALLED_CONTENT"
 EOF
-    chmod +x "${FAKE_BIN}/curl" "${FAKE_BIN}/install"
+    chmod +x "${FAKE_BIN}/install"
 
     RELEASE_TMPDIR="${BATS_TEST_TMPDIR}/tmp"
     mkdir -p "${RELEASE_TMPDIR}"
@@ -200,4 +202,21 @@ EOF
     [[ "${output}" == *"failed to create a temporary directory for fake-release-tool"* ]]
     [ ! -e "${FAKE_CURL_OUTPUT_PATH}" ]
     [ ! -e "${FAKE_INSTALL_ARGS}" ]
+}
+
+@test "release lookup sends GITHUB_TOKEN as a bearer header on stdin, never in curl's arguments or output" {
+    export GITHUB_TOKEN="${FAKE_GITHUB_TOKEN}"
+
+    run_binary_install
+
+    [ "${status}" -eq 0 ]
+    assert_token_sent_privately "${FAKE_GITHUB_TOKEN}" \
+        https://api.github.com/repos/example/fake-release-tool/releases/latest
+}
+
+@test "release lookup sends no Authorization header when neither token is set" {
+    run_binary_install
+
+    [ "${status}" -eq 0 ]
+    assert_no_token_sent https://api.github.com/repos/example/fake-release-tool/releases/latest
 }

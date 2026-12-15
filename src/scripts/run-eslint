@@ -1,9 +1,17 @@
 #!/bin/sh
 # Wrapper for eslint: skips silently if no package.json or no eslint config.
+# Ends the options with -- and prefixes ./ to each file argument starting with
+# '-', so a file name starting with '-' is never read as an eslint option (the
+# prefix also covers eslint's own raw-argv checks, which look past --).
 REPO_ROOT=$(git rev-parse --show-toplevel)
 [ -f "$REPO_ROOT/package.json" ] || exit 0
+
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+# shellcheck source=src/scripts/lib/dash-file-args.sh
+. "$SCRIPT_DIR/lib/dash-file-args.sh"
+
 for cfg in .eslintrc .eslintrc.js .eslintrc.cjs .eslintrc.json .eslintrc.yml \
            .eslintrc.yaml eslint.config.js eslint.config.mjs eslint.config.cjs; do
-    [ -f "$REPO_ROOT/$cfg" ] && exec eslint "$@"
+    [ -f "$REPO_ROOT/$cfg" ] && exec eslint -- "$@"
 done
 exit 0

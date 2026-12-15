@@ -8,11 +8,14 @@ load test_helper
 # make_probe_repo <branch>
 # Creates a repo whose only hook records the LC_ALL it sees and the encoding
 # Python picks in $BATS_TEST_TMPDIR/seen, with one staged file, and prints its path.
+# Python runs isolated (-I, which implies -E) so an inherited PYTHONUTF8 or other
+# PYTHON* variable cannot change the encoding it reports; only the locale
+# the hook sets decides it.
 make_probe_repo() {
     local _t _probe="${BATS_TEST_TMPDIR}/probe"
     _t="$(make_repo "$1")"
     # shellcheck disable=SC2016 # the probe script is written literally; its $ expands when the hook runs it
-    printf '#!/bin/sh\nprintf "%%s|%%s\\n" "${LC_ALL-unset}" "$(python3 -c "import locale; print(locale.getpreferredencoding(False))")" > "%s/seen"\n' "${BATS_TEST_TMPDIR}" > "${_probe}"
+    printf '#!/bin/sh\nprintf "%%s|%%s\\n" "${LC_ALL-unset}" "$(python3 -I -c "import locale; print(locale.getpreferredencoding(False))")" > "%s/seen"\n' "${BATS_TEST_TMPDIR}" > "${_probe}"
     chmod +x "${_probe}"
     printf 'repos:\n  - repo: local\n    hooks:\n      - id: locale-probe\n        name: locale-probe\n        entry: %s\n        language: system\n        pass_filenames: false\n        always_run: true\n' "${_probe}" > "${_t}/.pre-commit-config.yaml"
     printf 'hello\n' > "${_t}/file.txt"
@@ -48,7 +51,9 @@ has_locale() {
     require_tools pre-commit python3 locale
     local T
     T="$(make_probe_repo feature/locale-lang-utf8)"
-    run_in_hook_env "${T}" "${TEST_PATH}" LANG=C.UTF-8 sh "${HOOK}"
+    # LC_ALL and LC_CTYPE both override LANG for the character set, so clear any
+    # the caller inherited; otherwise the hook never sees this LANG.
+    run_in_hook_env "${T}" "${TEST_PATH}" env -u LC_ALL -u LC_CTYPE LANG=C.UTF-8 sh "${HOOK}"
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     [ "$(cat "${BATS_TEST_TMPDIR}/seen")" = "unset|UTF-8" ]
 }

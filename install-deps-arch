@@ -19,7 +19,7 @@ detect_arch
 # ── Locale ────────────────────────────────────────────────────────────────────
 LOCALES_MISSING=0
 for loc in en_GB.UTF-8 en_US.UTF-8; do
-    locale -a 2>/dev/null | grep -qi "${loc//UTF-8/utf8}" || {
+    grep -qi "${loc//UTF-8/utf8}" < <(locale -a 2>/dev/null) || {
         sudo sed -i "s/^#\($loc\)/\1/" /etc/locale.gen
         LOCALES_MISSING=1
     }
@@ -69,8 +69,11 @@ install_composite_action_lint
 # ── pipx packages ─────────────────────────────────────────────────────────────
 # python-pre-commit-hooks does not exist in AUR; pipx is the only option.
 # Provides check-merge-conflict, end-of-file-fixer, check-json, etc.
+# zizmor is installed shared through pipx so every account runs the same
+# latest release.
 info "pipx packages"
 pipx_ensure pre-commit-hooks
+pipx_ensure zizmor
 
 # ── npm global packages ───────────────────────────────────────────────────────
 # Installed shared, on the pacman nodejs, rather than into an nvm Node under

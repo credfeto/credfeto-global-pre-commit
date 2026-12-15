@@ -43,7 +43,7 @@ helper is needed and nothing is built with `makepkg`.
 | `pacman` | `git`, `bats`, `go`, `pre-commit`, `shellcheck`, `yamllint`, `python-flake8`, `python-pylint`, `ansible-lint`, `libxml2`, `python-pipx`, `trivy`, `parallel`, `curl`, `nvm`, `nodejs`, `npm`, `sqlfluff`, `python-cfn-lint` |
 | GitHub releases | `hadolint`, `dotenv-linter`, `trufflehog` (downloaded to `/usr/local/bin`) |
 | GitHub releases (shared, see below) | `actionlint`, checksum-verified and installed to `/usr/local/bin` |
-| `pipx` (shared, see below) | `pre-commit-hooks` (no AUR package exists) |
+| `pipx` (shared, see below) | `pre-commit-hooks` (no AUR package exists), `zizmor` |
 | `npm -g` (shared, see below) | `markdownlint-cli`, `eslint`, `stylelint`, `stylelint-config-standard` |
 | `dotnet tool` (shared, see below) | `Credfeto.DotNet.Repo.Formatter` (`cscleanup`), skipped with a warning if `dotnet` is not on `PATH` |
 | `go install` | `composite-action-lint` |
@@ -72,7 +72,7 @@ Tested on Ubuntu 22.04 LTS and Debian 12 (Bookworm).
 | GitHub releases | `hadolint`, `dotenv-linter`, `trufflehog`, `trivy` (downloaded to `/usr/local/bin`) |
 | GitHub releases (shared, see below) | `actionlint`, checksum-verified and installed to `/usr/local/bin` |
 | nodejs.org | Node.js (`node`, `npm`), the latest LTS tarball, checksum-verified and unpacked into `/usr/local` |
-| `pipx` (shared, see below) | `pre-commit-hooks`, `sqlfluff`, `cfn-lint` |
+| `pipx` (shared, see below) | `pre-commit-hooks`, `sqlfluff`, `cfn-lint`, `zizmor` |
 | `npm -g` (shared, see below) | `markdownlint-cli`, `eslint`, `stylelint`, `stylelint-config-standard` |
 | `dotnet tool` (shared, see below) | `Credfeto.DotNet.Repo.Formatter` (`cscleanup`), skipped with a warning if `dotnet` is not on `PATH` |
 | `go install` | `composite-action-lint`, skipped with a warning if `go` is not on `PATH` |
@@ -85,6 +85,13 @@ LTS and a real file, not a link (e.g. into an nvm Node under `$HOME`).
 ### Notes applicable to both scripts
 
 - Safe to run multiple times: each step is idempotent.
+- The latest-release lookups for tools installed from GitHub releases (actionlint,
+  hadolint, dotenv-linter, trufflehog and, on Debian / Ubuntu, trivy) use the GitHub
+  API. When `GITHUB_TOKEN` (or, if that is unset or empty, `GH_TOKEN`) is set, it is
+  sent as a bearer token, so the lookups are not held to the unauthenticated limit of
+  60 requests an hour per IP address. Without a token they are sent unauthenticated.
+  If GitHub rejects the token (HTTP 401, for example because it is stale or revoked),
+  a warning is printed and the lookup is retried once without it.
 - The .NET SDK is not installed: install it separately and the script will pick it up
   automatically.
 - `cscleanup` is installed twice. The first copy is a local `dotnet` tool in the
@@ -156,7 +163,7 @@ shared location such as `/opt` and run `./install --system` from there.
    - With `--system`: no `run-*` links are created, and `composite-action-lint` is copied into `/usr/local/bin` with mode `0755` rather than linked, so every user can run it
 5. Validate the `.pre-commit-config.yaml` schema (no managed environments to install, because every hook is `language: system`)
 6. Print a status table of every check showing which are active and which need a system tool installed
-   - With `--system`: a `pipx` tool (`pre-commit-hooks`, `sqlfluff`, `cfn-lint`, `pylint`, `ansible-lint`) found only under `$HOME`, or whose shared `/opt/pipx` venv other users cannot read, is marked as failing, because other users cannot run it
+   - With `--system`: a `pipx` tool (`pre-commit-hooks`, `sqlfluff`, `cfn-lint`, `pylint`, `ansible-lint`, `zizmor`) found only under `$HOME`, or whose shared `/opt/pipx` venv other users cannot read, is marked as failing, because other users cannot run it
    - With `--system`: an npm tool (`markdownlint`, `eslint`, `stylelint`) found only under `$HOME`, whose shared `/usr/local/lib/node_modules` package other users cannot read, or whose `node` is only under `$HOME` or not executable by other users, is marked as failing for the same reason
    - With `--system`: `pre-commit`, `yamllint`, `flake8`, `actionlint` and `cscleanup` found only under `$HOME`, or whose shared copy other users cannot run, are marked as failing for the same reason
 7. Run `src/scripts/verify-install`, and fail when any `language: system` hook's command cannot run (see [Verify the install](#verify-the-install))
@@ -184,7 +191,7 @@ prints what's missing and exact install commands.
 System tools required for full coverage: `pre-commit-hooks` (pip), `shellcheck`,
 `yamllint`, `flake8`, `markdownlint`, `ansible-lint`, `hadolint`, `actionlint`,
 `pylint`, `stylelint`, `dotenv-linter`, `eslint`, `xmllint`,
-`trufflehog`, `trivy`, `sqlfluff`, `cfn-lint`. `install` fails when a
+`trufflehog`, `trivy`, `sqlfluff`, `cfn-lint`, `zizmor`. `install` fails when a
 `language: system` hook's command is missing (see
 [Verify the install](#verify-the-install)).
 
@@ -314,6 +321,7 @@ installs nothing itself and each tool must be on `PATH`:
 | `VALIDATE_DOCKERFILE` + `VALIDATE_DOCKERFILE_HADOLINT` | `hadolint` | `Dockerfile*` |
 | `VALIDATE_GITHUB_ACTIONS` | `actionlint` | `.github/workflows/*.yml/yaml` |
 | `VALIDATE_GITHUB_ACTIONS` (composite actions) | `composite-action-lint` | `.github/actions/*.yml/yaml` |
+| `VALIDATE_GITHUB_ACTIONS` (security) | `zizmor --offline` (via `run-zizmor`; adds `--config .github/linters/zizmor.yml` when that file exists) | `.github/workflows/*.yml/yaml`, `.github/actions/*/action.yml/yaml` |
 | `VALIDATE_PYTHON_PYLINT` | `pylint` (via `run-pylint`) | `*.py` |
 | `VALIDATE_CSS` | `stylelint` (via `run-stylelint`) | `*.css` (skips if no `package.json`) |
 | `VALIDATE_ENV` | `dotenv-linter` | `.env` / `.env.*` |
@@ -754,7 +762,24 @@ system package manager rather than `pre-commit autoupdate`.
 | `scripts/run-bats` | Wrapper for bats, runs the `test/` files the staged files affect, or the whole suite when they cannot be narrowed down (see [Bats test selection](#bats-test-selection-run-bats)), then lists the slowest tests (see [Slow tests and slow build parts](#slow-tests-and-slow-build-parts)) |
 | `scripts/verify-install` | Local addition, fails naming every `language: system` hook whose command is not an executable on `PATH` (with `src/scripts` searched first); `install` runs it last (see [Verify the install](#verify-the-install)) |
 | `scripts/run-pylint` | Wrapper for pylint, runs it from a cached venv layered on the system pylint when the repo declares Python dependencies (`requirements.txt` or `pyproject.toml`) so the repo's own imports resolve, otherwise runs system pylint directly |
+| `scripts/run-zizmor` | Wrapper for zizmor; always runs `--offline` so a GitHub token in the environment cannot switch on online audits, passes `--config .github/linters/zizmor.yml` when the repo has that file (zizmor does not look for its config there), and ends the options with `--` so a file name starting with `-` is never read as an option |
+| `scripts/check-identity` | Local addition, fails when git has no `user.email`, `commit.gpgsign` is not `true`, `gpg` is missing, or `user.signingkey` is unset, not in the GPG keyring or not associated with `user.email`; the `pre-commit` hook runs it in commit mode only (not with `--all-files`) and treats a failure as blocked |
+| `scripts/clean-package-lock-registry` | Local addition, auto-fixer that rewrites `https://npm.markridgwell.com/` to `https://registry.npmjs.org/` in the staged (or, with `--all-files`, tracked) `package-lock.json` files at any depth and re-stages them; the `pre-commit` hook runs it on every run, before the linters |
+| `scripts/check-changelog` | Local addition, lints the staged `CHANGELOG.md` files with `dotnet changelog --lint` (with `--all-files`, every tracked one with `--lint --fix`, re-staging what it fixes), and in a repository whose `origin` name contains `-template` also fails when `CHANGELOG.md` has any entries; the `pre-commit` hook runs it when a `CHANGELOG.md` changed and `dotnet` is installed |
+| `scripts/check-compose-volumes` | Local addition, fails when a short-syntax compose volume entry (`SOURCE:TARGET:MODE`) has a mode Docker does not recognise, such as `:r` typed for `:ro`; run by the `check-compose-volumes` pre-commit framework hook on `docker-compose*.yml/yaml` and `compose*.yml/yaml` files (no external tool) |
+| `scripts/check-msbuild-path-separator` | Local addition, fails when a backslash is used as a path separator outside XML comments in an MSBuild file, because it never resolves on Linux; run by the `check-msbuild-path-separator` pre-commit framework hook on `*.props`, `*.targets`, `*.csproj` and `*.slnx` files (no external tool; `.sln` is left out because its backslash paths are correct) |
+| `scripts/check-zone-files` | Local addition, checks the staged BIND zone files (`*.db` whose first line that is not blank or a `;` comment is `$ORIGIN` or `$TTL`): each with `named-checkzone` when it is installed (skipped with a notice otherwise), then each directory's zone files together with `check-zone-names`; it also fails on an invalid zone name or two files defining the same zone; run by the `check-zone-files` pre-commit framework hook (needs `python3`) |
+| `scripts/check-zone-names` | Vendored from credfeto/credfeto-dns `scripts/check-zone-names` (the commit is recorded in its header), fails when a zone holds a name that belongs in a sub-zone, a parent-zone name for a sub-zone host is anything but one CNAME to it, a CNAME name holds other records, or the `internal.` sink zone holds anything but its apex SOA and NS records; run only by `check-zone-files`, with `python3 -B --zones <dir>` |
+| `scripts/zone_files.py` | Vendored from credfeto/credfeto-dns `scripts/zone_files.py` (the commit is recorded in its header), the zone file parser and command line plumbing `check-zone-names` imports; not run directly |
+| `scripts/dacpac-only-solution` | Local addition, exits 0 when the given solution directory holds exactly one project (`.csproj`, `.fsproj` or `.vbproj`, ignoring `bin` and `obj`) and it is a `.csproj` using the `MSBuild.Sdk.SqlProj` SDK, otherwise 1; `buildtest` uses it to skip the test step for a solution that is only a DACPAC project, which has nothing testable (no `dotnet` required) |
 | `scripts/lib/dotnet-tool.sh` | Local addition, finds and runs the dotnet tools the hook and `buildcheck`, `buildtest` and `check-changelog` use: from a local tool manifest found from the working directory (run as `dotnet <command>`), else a global install on `PATH` (run as `<command>`), else a global install in `$HOME/.dotnet/tools`, failing with a not installed error otherwise. The method found is exported as `DOTNET_TOOL_RUN_<COMMAND>` (the command upper-cased, other characters as `_`), so the scripts the hook runs reuse it without looking the tool up again |
+| `scripts/lib/dotnet-format.sh` | Local addition, sourced by `buildtest`: runs `dotnet format` on the target `.cs` files (with `--no-restore` once `buildtest` has restored the solution), then `cscleanup` (`Credfeto.DotNet.Repo.Formatter`) on the target `.cs` and `.csproj` files, re-staging every file it targeted; the targets are the staged files, or every tracked one with `--all-files` |
+| `scripts/lib/dotnet-sdk-check.sh` | Local addition, sourced by `buildtest` and `buildcheck`: fails early, listing the installed SDKs, when `global.json` pins a .NET SDK feature band that is not installed, and reports whether the resolved SDK is a pre-release build |
+| `scripts/lib/mode-arg.sh` | Local addition, sourced by the `pre-commit` hook and by `buildtest`, `check-ascii-filenames`, `check-changelog`, `clean-package-lock-registry` and `run-bats`: parses the shared `[--all-files]` argument and lists the target files, staged ones in commit mode or every tracked one with `--all-files` |
+| `scripts/lib/precommit-timings.sh` | Local addition, sourced by the `pre-commit` and `commit-msg` hooks: times each step the `pre-commit` hook runs, writes the timings to the git directory on success, and the `commit-msg` hook adds them as the `Pre-commit-Timings` trailer (see [Pre-commit timings](#pre-commit-timings)) |
+| `scripts/lib/slow-report.sh` | Local addition, sourced by `buildtest` and `run-bats`: the warning-only slowest tests and slowest build parts reports, which never fail the commit (see [Slow tests and slow build parts](#slow-tests-and-slow-build-parts)) |
+| `scripts/lib/dash-file-args.sh` | Local addition, sourced by `run-eslint`, `run-pylint` and `run-stylelint`: prefixes `./` to each file argument starting with `-` in the wrapper's own arguments, so a file name starting with `-` is never read as the tool's option |
+| `lib/common.sh` | Local addition, sourced by `install-deps-arch` and `install-deps-debian` and not run directly: the shared install helpers, covering the `die`, `success`, `info` and `warn` output helpers, architecture detection, GitHub release lookups and downloads (`github_latest_release_version`, `install_github_release`, the checksum-verified `install_shared_actionlint`), the shared `pipx` installs (`pipx_ensure`), the shared Node.js and npm global packages, `composite-action-lint`, and the local and shared `cscleanup` dotnet tool installs (see [Notes applicable to both scripts](#notes-applicable-to-both-scripts)) |
 
 ---
 

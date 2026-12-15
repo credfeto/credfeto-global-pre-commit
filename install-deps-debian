@@ -22,7 +22,7 @@ detect_arch
 # it runs under an explicit umask 022 to keep the locale archive world-readable.
 info "locale"
 for loc in en_GB.UTF-8 en_US.UTF-8; do
-    locale -a 2>/dev/null | grep -qi "${loc//UTF-8/utf8}" \
+    grep -qi "${loc//UTF-8/utf8}" < <(locale -a 2>/dev/null) \
         || sudo sh -c 'umask 022 && locale-gen "$1"' sh "$loc" || die "locale-gen $loc failed"
 done
 
@@ -68,8 +68,11 @@ install_cscleanup
 # ── pipx packages ─────────────────────────────────────────────────────────────
 # pre-commit-hooks provides the individual check-* / end-of-file-fixer / etc.
 # binaries used by the language: system hooks in .pre-commit-config.yaml.
+# zizmor is installed shared through pipx so every account runs the same
+# latest release.
 info "pipx packages"
-for pkg in pre-commit-hooks sqlfluff cfn-lint; do
+# Sort order: alphabetical, ascending, case-insensitive
+for pkg in cfn-lint pre-commit-hooks sqlfluff zizmor; do
     pipx_ensure "$pkg"
 done
 

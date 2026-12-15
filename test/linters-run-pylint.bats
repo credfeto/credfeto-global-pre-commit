@@ -222,3 +222,68 @@ EOF
     [ "${status}" -eq 0 ]
     [ -x "${T}/.git/${PYLINT_VENV_DIR}/bin/python3" ]
 }
+
+# ── run-pylint wrapper arguments ──────────────────────────────────────────────
+# pylint 3.3.4 does not honour --, so run-pylint passes each file argument
+# starting with '-' as ./<name> instead. A stub pylint on PATH prints the
+# arguments it was given (see write_argv_stub).
+
+RUN_PYLINT="${REPO_DIR}/src/scripts/run-pylint"
+
+@test "run-pylint passes file names starting with '-' to pylint as ./ paths" {
+    local T _shim_dir
+    T="$(make_repo feature/run-pylint-edge-names-test)"
+    _shim_dir="$(write_argv_stub pylint)"
+    # Sort order: the input-class order of the shell edge-case test policy
+    # (spaces, quotes, glob characters, leading dash, newline, non-ASCII
+    # text), then a pylint option word, a bare -, and an empty argument last,
+    # where an output of one bare line per argument would lose it.
+    local -a _names=(
+        "with space.py"
+        "quote'd \"name\".py"
+        "glob*?[ab].py"
+        "-leading-dash.py"
+        "new"$'\n'"line.py"
+        "caf$(printf '\303\251').py"
+        "--init-hook=x"
+        "-"
+        ""
+    )
+
+    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_PYLINT}" "${_names[@]}"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [ "${output}" = "$(expected_argv \
+        "with space.py" \
+        "quote'd \"name\".py" \
+        "glob*?[ab].py" \
+        "./-leading-dash.py" \
+        "new"$'\n'"line.py" \
+        "caf$(printf '\303\251').py" \
+        "./--init-hook=x" \
+        "./-" \
+        "")" ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+@test "run-pylint runs pylint with no arguments when given none" {
+    local T _shim_dir
+    T="$(make_repo feature/run-pylint-no-args-test)"
+    _shim_dir="$(write_argv_stub pylint)"
+
+    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_PYLINT}"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [ "${output}" = "0" ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+@test "run-pylint lints a file whose name starts with '-'" {
+    require_tools pylint
+    local T
+    T="$(make_repo feature/run-pylint-leading-dash-test)"
+    printf 'def bad():\n    print(undefined_var)\n' > "${T}/-bad.py"
+
+    run_in_hook_env "${T}" "${TEST_PATH}" "${RUN_PYLINT}" -bad.py
+
+    [ "${status}" -ne 0 ] || fail_with_run_output "${status}" "${output}" "non-zero"
+    [[ "${output}" == *"E0602"* ]] || fail_with_run_output "${status}" "${output}" "non-zero"
+}

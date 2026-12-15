@@ -34,6 +34,10 @@ for _dotnet_tool_var in $(compgen -e DOTNET_TOOL_RUN_); do
 done
 unset _dotnet_tool_var
 
+# A GitHub token in the caller's environment would be sent by every release
+# lookup in lib/common.sh; tests that need one set it themselves.
+unset GITHUB_TOKEN GH_TOKEN
+
 # ── pre-commit store isolation ────────────────────────────────────────────────
 # pre-commit records every config it runs in a SQLite database in its store
 # (default ~/.cache/pre-commit/db.db). Under bats --jobs, concurrent tests all
@@ -60,9 +64,31 @@ fi
 _EXPECTED_DOTNET="$(readlink -f /usr/share/dotnet/dotnet 2>/dev/null || echo /usr/share/dotnet/dotnet)"
 _ACTUAL_DOTNET_BIN="$(command -v dotnet 2>/dev/null || true)"
 _ACTUAL_DOTNET_REAL="$(readlink -f "${_ACTUAL_DOTNET_BIN}" 2>/dev/null || echo "${_ACTUAL_DOTNET_BIN}")"
+
+# _path_without_foreign_dotnet <path>
+# Prints <path> without every directory that holds an executable dotnet not
+# resolving to _EXPECTED_DOTNET, so the first dotnet left (if any) is the
+# expected one. A directory whose dotnet is the expected install (e.g. /usr/bin
+# with a symlink to it) is kept.
+_path_without_foreign_dotnet() {
+    local _entry _candidate
+    local -a _entries _kept=()
+    IFS=':' read -r -a _entries <<< "$1"
+    for _entry in "${_entries[@]}"; do
+        _candidate="${_entry:-.}/dotnet"
+        if [ -f "${_candidate}" ] && [ -x "${_candidate}" ] \
+            && [ "$(readlink -f "${_candidate}" 2>/dev/null || echo "${_candidate}")" != "${_EXPECTED_DOTNET}" ]; then
+            continue
+        fi
+        _kept+=("${_entry}")
+    done
+    (IFS=':'; printf '%s' "${_kept[*]}")
+}
+
+# Hosts whose first dotnet is the expected one (or that have none) keep PATH
+# unchanged: the hook only checks the first dotnet it finds.
 if [ -n "${_ACTUAL_DOTNET_BIN}" ] && [ "${_ACTUAL_DOTNET_REAL}" != "${_EXPECTED_DOTNET}" ]; then
-    _DOTNET_DIR="$(dirname "${_ACTUAL_DOTNET_BIN}")"
-    TEST_PATH="$(printf '%s' "${PATH}" | tr ':' '\n' | grep -Fxv "${_DOTNET_DIR}" | tr '\n' ':' | sed 's/:$//')"
+    TEST_PATH="$(_path_without_foreign_dotnet "${PATH}")"
 else
     TEST_PATH="${PATH}"
 fi
@@ -216,6 +242,124 @@ write_tool() {
     mkdir -p "$1"
     printf '#!/bin/sh\n%s\n' "${3:-exit 0}" > "$1/$2"
     "$(type -P chmod)" 0755 "$1/$2"
+}
+
+# write_argv_stub <command>
+# Writes a <command> stub that prints its argument count, then each argument
+# as [<argument>] on its own line, and exits with $ARGV_STUB_EXIT (default 0),
+# read when the stub runs, so a test sets it in the environment it runs the
+# wrapper under to check that the wrapper passes the tool's exit status on.
+# Prints the directory holding the stub for the caller to put on PATH. The
+# count and brackets keep the output unambiguous: a name holding a newline
+# cannot be mistaken for two arguments, and an empty argument still shows as []
+# where a bare empty last line would be dropped from bats' $output.
+write_argv_stub() {
+    local _shim_dir="${BATS_TEST_TMPDIR}/shim"
+    # shellcheck disable=SC2016 # expanded by the stub when it runs, not here
+    write_tool "${_shim_dir}" "$1" 'printf "%s\n" "$#"; for a do printf "[%s]\n" "$a"; done; exit "${ARGV_STUB_EXIT:-0}"'
+    printf '%s' "${_shim_dir}"
+}
+
+# expected_argv <argument>...
+# Prints the output write_argv_stub's stub gives for the given arguments.
+expected_argv() {
+    local _arg
+    printf '%s' "$#"
+    for _arg in "$@"; do
+        printf '\n[%s]' "${_arg}"
+    done
+}
+
+# stub_tsqllint <shim-dir>
+# Puts a tsqllint stub that passes in <shim-dir> and exports
+# DOTNET_TOOL_RUN_TSQLLINT=global, which tells lib/dotnet-tool.sh that tsqllint
+# is a global tool on PATH, so the hook's tsqllint step runs the stub once that
+# directory is on PATH. A host with dotnet on PATH therefore never consults its
+# own tsqllint install (a repo under the test tmpdir cannot see a local tool
+# manifest in $HOME), and one without dotnet skips the step, so either way only
+# the test's sqlfluff shim acts on the SQL files. Pass the directory the test
+# puts on the hook's PATH (the one its shim helper returned), and call it in the
+# test body, not a subshell, so the export reaches the hook.
+stub_tsqllint() {
+    write_tool "${1:?stub_tsqllint: shim directory required}" tsqllint
+    export DOTNET_TOOL_RUN_TSQLLINT=global
+}
+
+# Stand-in tokens for the release-lookup tests: never real credentials.
+# shellcheck disable=SC2034 # read by the suites via `load test_helper`
+FAKE_GITHUB_TOKEN=fake-github-token-for-acceptance-tests
+# shellcheck disable=SC2034 # read by the suites via `load test_helper`
+FAKE_GH_TOKEN=fake-gh-token-for-acceptance-tests
+
+# write_recording_fake_curl <path>
+# Writes a fake curl script to <path> whose body is read from stdin, preceded
+# by a shebang and a preamble that appends the call's arguments, as one line,
+# to $CURL_ARGV_LOG and, when they include -K -, the config curl reads from
+# stdin to $CURL_CONFIG_LOG. It exports both, under $BATS_TEST_TMPDIR, and
+# empties the argument log; call it in the test's own shell, not a
+# subshell, so the exports reach the fake. When that config asks for the HTTP
+# status as a last line (write-out = "\n%{http_code}"), the fake writes it as
+# real curl with -f does: 200 after a body on success and 000 on a failure,
+# and, when $FAKE_CURL_AUTH_STATUS is set, that status alone with exit 22,
+# before the body runs. <path> is made readable and executable by every user
+# with the host chmod, as write_tool does.
+write_recording_fake_curl() {
+    export CURL_ARGV_LOG="${BATS_TEST_TMPDIR}/curl-argv.log"
+    export CURL_CONFIG_LOG="${BATS_TEST_TMPDIR}/curl-config.log"
+    : > "${CURL_ARGV_LOG}"
+    {
+        cat <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" >> "$CURL_ARGV_LOG"
+case " $* " in
+    *" -K - "*)
+        _config=$(cat)
+        printf '%s\n' "$_config" >> "$CURL_CONFIG_LOG"
+        case "$_config" in
+            *'write-out = "\n%{http_code}"'*)
+                if [ -n "${FAKE_CURL_AUTH_STATUS:-}" ]; then
+                    printf '\n%s' "$FAKE_CURL_AUTH_STATUS"
+                    exit 22
+                fi
+                trap '_rc=$?; if [ "$_rc" -eq 0 ]; then printf "\n200"; else printf "\n000"; fi; exit "$_rc"' EXIT
+                ;;
+        esac
+        ;;
+esac
+EOF
+        cat
+    } > "$1"
+    "$(type -P chmod)" 0755 "$1"
+}
+
+# assert_token_sent_privately <token> <url>
+# Succeeds when the suite's fake curl made its first call, the release lookup,
+# with exactly the arguments -sSf -K - <url>, was sent the bearer header for
+# <token> on stdin, and <token> is in neither curl's arguments nor the run's
+# output. Only the first call's arguments are compared, as downloads may follow
+# it. The fake curl (see write_recording_fake_curl) appends its arguments to
+# $CURL_ARGV_LOG and any config it reads from stdin (-K -) to $CURL_CONFIG_LOG.
+assert_token_sent_privately() {
+    [ "$(head -n 1 "${CURL_ARGV_LOG}")" = "-sSf -K - $2" ] \
+        || fail_test "unexpected curl arguments: $(cat "${CURL_ARGV_LOG}")"
+    grep -Fxq "header = \"Authorization: Bearer $1\"" "${CURL_CONFIG_LOG}" \
+        || fail_test "bearer header for $1 not sent: $(cat "${CURL_CONFIG_LOG}" 2>&1)"
+    [[ "$(cat "${CURL_ARGV_LOG}")" != *"$1"* ]] \
+        || fail_test "token on curl's command line: $(cat "${CURL_ARGV_LOG}")"
+    # shellcheck disable=SC2154 # status/output are set by the caller's bats run
+    [[ "${output}" != *"$1"* ]] || fail_with_run_output "${status}" "${output}" "no token in output"
+}
+
+# assert_no_token_sent <url>
+# Succeeds when the suite's fake curl made its first call, the release lookup,
+# with exactly the arguments -sSf <url> and no call read a config from stdin
+# (-K -), where a token's bearer header would go. Only the first call's
+# arguments are compared, as downloads may follow it. The fake curl (see write_recording_fake_curl) appends its
+# arguments to $CURL_ARGV_LOG and writes $CURL_CONFIG_LOG only for a -K - call.
+assert_no_token_sent() {
+    [ "$(head -n 1 "${CURL_ARGV_LOG}")" = "-sSf $1" ] \
+        || fail_test "unexpected curl arguments: $(cat "${CURL_ARGV_LOG}")"
+    [ ! -e "${CURL_CONFIG_LOG}" ] || fail_test "curl config sent: $(cat "${CURL_CONFIG_LOG}")"
 }
 
 # write_fake_sudo <dir>

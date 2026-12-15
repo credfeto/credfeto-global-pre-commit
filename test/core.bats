@@ -4,6 +4,44 @@
 
 load test_helper
 
+# The helpers below read bats' ${status} and ${output} after their own
+# run_hook, so they are defined before the first @test. shellcheck 0.11.0
+# (super-linter) treats each @test as a subshell that assigns them, so a
+# helper defined after any @test is reported as SC2030/SC2031.
+
+# Stages $1 (a tool config file path relative to the repo root, such as
+# .yamllint or .github/zizmor.yml; any parent directory is created) on a fresh
+# repo on a feature branch and asserts the hook rejects it as a protected
+# linter config, naming the file in its list of offending paths.
+assert_linter_config_rejected() {
+    local T
+    T="$(make_repo feature/linter-config-test)"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/$(dirname "$1")"
+    printf '{}\n' > "${T}/$1"
+    git -C "${T}" add .pre-commit-config.yaml "$1"
+    run_hook "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"  $1"* ]] || fail_with_run_output "${status}" "${output}" 1
+}
+
+# Stages a new workflow file .github/workflows/$1 (a file name that is also a
+# protected tool config name at the repo root or in .github/, such as
+# zizmor.yml) on a fresh non-template repo on a feature branch and asserts the
+# hook allows it, because the protection matches config paths, not file names.
+assert_workflow_named_allowed() {
+    local T
+    T="$(make_repo feature/workflow-named-config-test)"
+    git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
+    mkdir -p "${T}/.github/workflows"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    printf -- '---\nname: %s\n' "${1%.*}" > "${T}/.github/workflows/$1"
+    git -C "${T}" add .pre-commit-config.yaml ".github/workflows/$1"
+    run_hook "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
 # ── nothing staged ────────────────────────────────────────────────────────────
 
 @test "nothing staged exits non-zero" {
@@ -384,6 +422,94 @@ load test_helper
     [ "${status}" -eq 0 ]
 }
 
+@test "staging .checkov.yml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .checkov.yml
+}
+
+@test "staging .ansible-lint.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .ansible-lint.yaml
+}
+
+@test "staging .cfnlintrc in non-hooks repo is rejected" {
+    assert_linter_config_rejected .cfnlintrc
+}
+
+@test "staging .cfnlintrc.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .cfnlintrc.yaml
+}
+
+@test "staging .yamllint in non-hooks repo is rejected" {
+    assert_linter_config_rejected .yamllint
+}
+
+@test "staging .yamllint.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .yamllint.yaml
+}
+
+@test "staging .golangci.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .golangci.yaml
+}
+
+@test "staging .golangci.json in non-hooks repo is rejected" {
+    assert_linter_config_rejected .golangci.json
+}
+
+@test "staging .golangci.toml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .golangci.toml
+}
+
+@test "staging .stylelintrc in non-hooks repo is rejected" {
+    assert_linter_config_rejected .stylelintrc
+}
+
+@test "staging .stylelintrc.yml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .stylelintrc.yml
+}
+
+@test "staging .stylelintrc.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .stylelintrc.yaml
+}
+
+@test "staging .textlintrc.json in non-hooks repo is rejected" {
+    assert_linter_config_rejected .textlintrc.json
+}
+
+@test "staging .textlintrc.yml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .textlintrc.yml
+}
+
+@test "staging .textlintrc.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .textlintrc.yaml
+}
+
+@test "staging .groovylintrc in non-hooks repo is rejected" {
+    assert_linter_config_rejected .groovylintrc
+}
+
+@test "staging .groovylintrc.yml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .groovylintrc.yml
+}
+
+@test "staging .groovylintrc.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .groovylintrc.yaml
+}
+
+@test "staging .csharpierrc.json in non-hooks repo is rejected" {
+    assert_linter_config_rejected .csharpierrc.json
+}
+
+@test "staging .csharpierrc.yml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .csharpierrc.yml
+}
+
+@test "staging .csharpierrc.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .csharpierrc.yaml
+}
+
+@test "staging .tflint.json in non-hooks repo is rejected" {
+    assert_linter_config_rejected .tflint.json
+}
+
 # ── hooks-repo protected file guard ──────────────────────────────────────────
 
 @test "staging .shellcheckrc in hooks repo is rejected" {
@@ -743,6 +869,54 @@ load test_helper
     git -C "${T}" add .pre-commit-config.yaml .gitleaks
     run_hook "${T}"
     [ "${status}" -eq 1 ]
+}
+
+@test "staging zizmor.yml in non-hooks repo is rejected" {
+    assert_linter_config_rejected zizmor.yml
+}
+
+@test "staging .github/zizmor.yml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .github/zizmor.yml
+}
+
+@test "adding a workflow named zizmor.yml in a non-template repo is allowed" {
+    assert_workflow_named_allowed zizmor.yml
+}
+
+@test "staging zizmor.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected zizmor.yaml
+}
+
+@test "staging .github/zizmor.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .github/zizmor.yaml
+}
+
+@test "adding a workflow named zizmor.yaml in a non-template repo is allowed" {
+    assert_workflow_named_allowed zizmor.yaml
+}
+
+@test "staging .github/actionlint.yml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .github/actionlint.yml
+}
+
+@test "adding a workflow named actionlint.yml in a non-template repo is allowed" {
+    assert_workflow_named_allowed actionlint.yml
+}
+
+@test "staging .github/actionlint.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .github/actionlint.yaml
+}
+
+@test "adding a workflow named actionlint.yaml in a non-template repo is allowed" {
+    assert_workflow_named_allowed actionlint.yaml
+}
+
+@test "staging trivy.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected trivy.yaml
+}
+
+@test "adding a workflow named trivy.yaml in a non-template repo is allowed" {
+    assert_workflow_named_allowed trivy.yaml
 }
 
 @test "staging .gitattributes in non-hooks repo is rejected (was missing entirely)" {

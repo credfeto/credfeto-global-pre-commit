@@ -26,6 +26,29 @@ COMPOSITE_ACTION_LINT_CONFIG='repos:
         files: ^\.github/actions/.*\.(yml|yaml)$
 '
 
+ZIZMOR_CONFIG='repos:
+  - repo: local
+    hooks:
+      - id: zizmor
+        name: zizmor
+        entry: run-zizmor
+        language: system
+        files: ^\.github/(workflows/.*|actions/.*/action)\.(yml|yaml)$
+'
+
+# Shared by the rejection test and the .github/linters/zizmor.yml ignore test,
+# so the ignore test always suppresses the very finding the rejection test sees.
+# shellcheck disable=SC2016 # a literal GitHub Actions expression, never expanded by the shell
+ZIZMOR_INJECTION_WORKFLOW='name: Broken
+on: issues
+permissions: {}
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "${{ github.event.issue.title }}"
+'
+
 # ── actionlint ────────────────────────────────────────────────────────────────
 
 @test "broken GitHub Actions workflow (undefined step output) is rejected" {
@@ -94,4 +117,160 @@ COMPOSITE_ACTION_LINT_CONFIG='repos:
     git -C "${T}" add .pre-commit-config.yaml ".github/actions/good-action/action.yml"
     run_hook "${T}"
     [ "${status}" -eq 0 ]
+}
+
+# ── zizmor ────────────────────────────────────────────────────────────────────
+
+@test "workflow with a template injection is rejected by zizmor" {
+    require_tools zizmor pre-commit
+    local T
+    T="$(make_repo feature/zizmor-broken-workflow-test)"
+    printf '%s' "${ZIZMOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/.github/workflows"
+    printf '%s' "${ZIZMOR_INJECTION_WORKFLOW}" > "${T}/.github/workflows/broken.yml"
+    git -C "${T}" add .pre-commit-config.yaml ".github/workflows/broken.yml"
+    run_hook "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"template-injection"* ]] || fail_with_run_output "${status}" "${output}" 1
+}
+
+@test "workflow with no findings passes zizmor" {
+    require_tools zizmor pre-commit
+    local T
+    T="$(make_repo feature/zizmor-valid-workflow-test)"
+    printf '%s' "${ZIZMOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/.github/workflows"
+    printf 'name: Valid\non: push\npermissions: {}\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo "Hello World"\n' > "${T}/.github/workflows/valid.yml"
+    git -C "${T}" add .pre-commit-config.yaml ".github/workflows/valid.yml"
+    run_hook "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+@test "composite action with a template injection is rejected by zizmor" {
+    require_tools zizmor pre-commit
+    local T
+    T="$(make_repo feature/zizmor-broken-action-test)"
+    printf '%s' "${ZIZMOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/.github/actions/bad-action"
+    printf "name: \"Bad Action\"\ndescription: \"Template injection\"\nruns:\n  using: composite\n  steps:\n    - run: echo \"\${{ github.event.issue.title }}\"\n      shell: bash\n" > "${T}/.github/actions/bad-action/action.yml"
+    git -C "${T}" add .pre-commit-config.yaml ".github/actions/bad-action/action.yml"
+    run_hook "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"template-injection"* ]] || fail_with_run_output "${status}" "${output}" 1
+}
+
+@test "composite action with no findings passes zizmor" {
+    require_tools zizmor pre-commit
+    local T
+    T="$(make_repo feature/zizmor-valid-action-test)"
+    printf '%s' "${ZIZMOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/.github/actions/good-action"
+    printf 'name: "Good Action"\ndescription: "Valid composite action"\nruns:\n  using: composite\n  steps:\n    - run: echo "hello"\n      shell: bash\n' > "${T}/.github/actions/good-action/action.yml"
+    git -C "${T}" add .pre-commit-config.yaml ".github/actions/good-action/action.yml"
+    run_hook "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+# The config is left untracked, as a consuming repo's would already be
+# committed, because staging a file under .github/linters/ is rejected.
+@test "a finding ignored by the repo's .github/linters/zizmor.yml passes zizmor" {
+    require_tools zizmor pre-commit
+    local T
+    T="$(make_repo feature/zizmor-config-ignore-test)"
+    printf '%s' "${ZIZMOR_CONFIG}" > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/.github/linters" "${T}/.github/workflows"
+    printf 'rules:\n  template-injection:\n    ignore:\n      - broken.yml\n' > "${T}/.github/linters/zizmor.yml"
+    printf '%s' "${ZIZMOR_INJECTION_WORKFLOW}" > "${T}/.github/workflows/broken.yml"
+    git -C "${T}" add .pre-commit-config.yaml ".github/workflows/broken.yml"
+    run_hook "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+# ── run-zizmor wrapper ────────────────────────────────────────────────────────
+# A stub zizmor (see write_argv_stub) that prints its argument count and then
+# each argument in brackets on its own line, and exits with ARGV_STUB_EXIT, so
+# the wrapper's arguments and exit status are checked without zizmor installed.
+
+RUN_ZIZMOR="${REPO_DIR}/src/scripts/run-zizmor"
+
+@test "run-zizmor runs zizmor offline on the given files when the repo has no zizmor config" {
+    local T _shim_dir
+    T="$(make_repo feature/run-zizmor-no-config-test)"
+    _shim_dir="$(write_argv_stub zizmor)"
+
+    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml .github/actions/b/action.yml
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [ "${output}" = "$(expected_argv --offline -- .github/workflows/a.yml .github/actions/b/action.yml)" ] \
+        || fail_with_run_output "${status}" "${output}" 0
+}
+
+@test "run-zizmor passes the repo's .github/linters/zizmor.yml to zizmor" {
+    local T _shim_dir
+    T="$(make_repo feature/run-zizmor-config-test)"
+    mkdir -p "${T}/.github/linters"
+    printf 'rules: {}\n' > "${T}/.github/linters/zizmor.yml"
+    _shim_dir="$(write_argv_stub zizmor)"
+
+    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [ "${output}" = "$(expected_argv --offline \
+        --config "$(git -C "${T}" rev-parse --show-toplevel)/.github/linters/zizmor.yml" \
+        -- .github/workflows/a.yml)" ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+@test "run-zizmor passes file names with spaces, quotes, glob characters, a leading dash, a newline and non-ASCII text through unchanged" {
+    local T _shim_dir
+    T="$(make_repo feature/run-zizmor-edge-names-test)"
+    _shim_dir="$(write_argv_stub zizmor)"
+    # Sort order: the input-class order of the shell edge-case test policy
+    # (spaces, quotes, glob characters, leading dash, newline, non-ASCII text)
+    local -a _names=(
+        ".github/workflows/with space.yml"
+        ".github/workflows/quote'd \"name\".yml"
+        ".github/workflows/glob*?[ab].yml"
+        "-leading-dash.yml"
+        ".github/workflows/new"$'\n'"line.yml"
+        ".github/workflows/caf$(printf '\303\251').yml"
+    )
+
+    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" "${_names[@]}"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [ "${output}" = "$(expected_argv --offline -- "${_names[@]}")" ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+@test "run-zizmor runs zizmor offline with no file arguments when given none" {
+    local T _shim_dir
+    T="$(make_repo feature/run-zizmor-no-args-test)"
+    _shim_dir="$(write_argv_stub zizmor)"
+
+    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [ "${output}" = "$(expected_argv --offline --)" ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+# The empty argument is last, where an output of one bare line per argument
+# would lose it.
+@test "run-zizmor passes an empty argument through unchanged" {
+    local T _shim_dir
+    T="$(make_repo feature/run-zizmor-empty-arg-test)"
+    _shim_dir="$(write_argv_stub zizmor)"
+
+    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml ''
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [ "${output}" = "$(expected_argv --offline -- .github/workflows/a.yml '')" ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+@test "run-zizmor exits with zizmor's findings exit status" {
+    local T _shim_dir
+    T="$(make_repo feature/run-zizmor-exit-status-test)"
+    _shim_dir="$(write_argv_stub zizmor)"
+
+    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" ARGV_STUB_EXIT=13 "${RUN_ZIZMOR}" .github/workflows/a.yml
+
+    [ "${status}" -eq 13 ] || fail_with_run_output "${status}" "${output}" 13
 }
