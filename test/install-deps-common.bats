@@ -975,9 +975,8 @@ run_actionlint_strict() {
     ARCH_GO=amd64 run_helper install_shared_actionlint
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [ "$(cat "${CURL_ARGV_LOG}")" = "-sSf https://api.github.com/repos/rhysd/actionlint/releases/latest" ] \
-        || fail_test "unexpected curl arguments: $(cat "${CURL_ARGV_LOG}")"
-    [ ! -e "${CURL_CONFIG_LOG}" ] || fail_test "curl config sent: $(cat "${CURL_CONFIG_LOG}")"
+    assert_no_token_sent https://api.github.com/repos/rhysd/actionlint/releases/latest
+    [ "$(wc -l < "${CURL_ARGV_LOG}")" -eq 1 ] || fail_test "curl called more than once: $(cat "${CURL_ARGV_LOG}")"
 }
 
 @test "install_shared_actionlint sends no Authorization header when both tokens are empty" {
@@ -986,9 +985,8 @@ run_actionlint_strict() {
     GITHUB_TOKEN="" GH_TOKEN="" ARCH_GO=amd64 run_helper install_shared_actionlint
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [ "$(cat "${CURL_ARGV_LOG}")" = "-sSf https://api.github.com/repos/rhysd/actionlint/releases/latest" ] \
-        || fail_test "unexpected curl arguments: $(cat "${CURL_ARGV_LOG}")"
-    [ ! -e "${CURL_CONFIG_LOG}" ] || fail_test "curl config sent: $(cat "${CURL_CONFIG_LOG}")"
+    assert_no_token_sent https://api.github.com/repos/rhysd/actionlint/releases/latest
+    [ "$(wc -l < "${CURL_ARGV_LOG}")" -eq 1 ] || fail_test "curl called more than once: $(cat "${CURL_ARGV_LOG}")"
 }
 
 @test "install_shared_actionlint keeps GITHUB_TOKEN out of a set -x trace" {

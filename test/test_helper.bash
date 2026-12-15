@@ -319,6 +319,18 @@ assert_token_sent_privately() {
     [[ "${output}" != *"$1"* ]] || fail_with_run_output "${status}" "${output}" "no token in output"
 }
 
+# assert_no_token_sent <url>
+# Succeeds when the suite's fake curl made its first call, the release lookup,
+# with exactly the arguments -sSf <url> and no call read a config from stdin
+# (-K -), where a token's bearer header would go. Only the first call's
+# arguments are compared, as downloads may follow it. The fake curl (see write_recording_fake_curl) appends its
+# arguments to $CURL_ARGV_LOG and writes $CURL_CONFIG_LOG only for a -K - call.
+assert_no_token_sent() {
+    [ "$(head -n 1 "${CURL_ARGV_LOG}")" = "-sSf $1" ] \
+        || fail_test "unexpected curl arguments: $(cat "${CURL_ARGV_LOG}")"
+    [ ! -e "${CURL_CONFIG_LOG}" ] || fail_test "curl config sent: $(cat "${CURL_CONFIG_LOG}")"
+}
+
 # write_fake_sudo <dir>
 # Writes a fake sudo to "<dir>/sudo" that never elevates. It appends each
 # call's arguments to $FAKE_SUDO_LOG when that is set, fails when the command

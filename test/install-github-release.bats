@@ -228,6 +228,5 @@ release_lookup_args() {
     run_binary_install
 
     [ "${status}" -eq 0 ]
-    [ "$(release_lookup_args)" = "-sSf https://api.github.com/repos/example/fake-release-tool/releases/latest" ]
-    [ ! -e "${CURL_CONFIG_LOG}" ]
+    assert_no_token_sent https://api.github.com/repos/example/fake-release-tool/releases/latest
 }
