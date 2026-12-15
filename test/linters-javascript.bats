@@ -123,6 +123,7 @@ WRAPPER_EDGE_NAMES=(
 )
 
 # What each WRAPPER_EDGE_NAMES entry must reach the tool as, after --.
+# Sort order: the same order as WRAPPER_EDGE_NAMES, entry for entry.
 WRAPPER_EDGE_NAMES_PASSED=(
     "with space.x"
     "quote'd \"name\".x"
