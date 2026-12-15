@@ -71,7 +71,8 @@ install_cscleanup
 # zizmor is installed shared through pipx so every account runs the same
 # latest release.
 info "pipx packages"
-for pkg in pre-commit-hooks sqlfluff cfn-lint zizmor; do
+# Sort order: alphabetical, ascending, case-insensitive
+for pkg in cfn-lint pre-commit-hooks sqlfluff zizmor; do
     pipx_ensure "$pkg"
 done
 
