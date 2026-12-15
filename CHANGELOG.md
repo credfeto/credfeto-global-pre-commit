@@ -194,9 +194,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Fix SQL hook tests failing on hosts with dotnet and tsqllint installed
 - Fix hook-locale LANG test failing when the caller exports LC_ALL
 - eslint, stylelint and pylint wrappers no longer read file names starting with '-' as options (#377)
-- GitHub latest-release lookups in install scripts send GITHUB_TOKEN or GH_TOKEN when set (#376)
 - SQL and dotnet tests hide every non-standard dotnet from TEST_PATH (#374)
 - Hook-locale tests ignore an inherited PYTHONUTF8 (#375)
+- Install GitHub release lookups use GITHUB_TOKEN or GH_TOKEN, retrying unauthenticated on 401 (#376)
+- Pre-commit hook protects every config-file spelling the linters read, e.g. .golangci.toml (#387)
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
