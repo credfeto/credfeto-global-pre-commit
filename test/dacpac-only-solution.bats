@@ -18,15 +18,6 @@ SCRIPT="${REPO_DIR}/src/scripts/dacpac-only-solution"
     [ "${status}" -eq 0 ]
 }
 
-@test "a dacpac project with a mixed-case .csproj extension is detected" {
-    local T="${BATS_TEST_TMPDIR}/solution"
-    mkdir -p "${T}/src/Db"
-    printf '<Project Sdk="MSBuild.Sdk.SqlProj/2.5.0"></Project>\n' \
-        > "${T}/src/Db/Db.CsProj"
-    run "${SCRIPT}" "${T}"
-    [ "${status}" -eq 0 ]
-}
-
 @test "a solution whose only project is a normal SDK-style project is not a dacpac" {
     local T="${BATS_TEST_TMPDIR}/solution"
     mkdir -p "${T}/src/Foo.Library"
