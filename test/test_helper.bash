@@ -330,6 +330,7 @@ assert_token_sent_privately() {
         || fail_test "bearer header for $1 not sent: $(cat "${CURL_CONFIG_LOG}" 2>&1)"
     [[ "$(cat "${CURL_ARGV_LOG}")" != *"$1"* ]] \
         || fail_test "token on curl's command line: $(cat "${CURL_ARGV_LOG}")"
+    # shellcheck disable=SC2154 # status/output are set by the caller's bats run
     [[ "${output}" != *"$1"* ]] || fail_with_run_output "${status}" "${output}" "no token in output"
 }
 
