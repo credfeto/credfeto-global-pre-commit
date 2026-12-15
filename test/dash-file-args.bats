@@ -27,14 +27,17 @@ run_lib() {
     ' _ "$@"
 }
 
-# link_wrapper <name>
-# Symlinks src/scripts/<name> into a directory of its own and prints the
-# link's path.
-link_wrapper() {
-    local _bin="${BATS_TEST_TMPDIR}/linked-bin"
+# run_linked_wrapper <repo> <wrapper> <tool> [arg ...]
+# Symlinks src/scripts/<wrapper> into a directory of its own and runs the link
+# in <repo>'s hook environment with the given arguments, with a
+# write_argv_stub stub standing in for <tool> first on PATH.
+run_linked_wrapper() {
+    local _repo="$1" _wrapper="$2" _shim_dir _bin="${BATS_TEST_TMPDIR}/linked-bin"
+    _shim_dir="$(write_argv_stub "$3")"
+    shift 3
     mkdir -p "${_bin}"
-    ln -s "${REPO_DIR}/src/scripts/$1" "${_bin}/$1"
-    printf '%s' "${_bin}/$1"
+    ln -s "${REPO_DIR}/src/scripts/${_wrapper}" "${_bin}/${_wrapper}"
+    run_in_hook_env "${_repo}" "${_shim_dir}:${TEST_PATH}" "${_bin}/${_wrapper}" "$@"
 }
 
 @test "dash-file-args prefixes ./ to each argument starting with '-' and keeps the rest, in order" {
@@ -84,39 +87,33 @@ link_wrapper() {
 }
 
 @test "run-eslint run through a symlink elsewhere finds dash-file-args and prefixes ./" {
-    local T _shim_dir _link
+    local T
     T="$(make_repo feature/run-eslint-symlink-test)"
     printf '{}' > "${T}/package.json"
     printf 'module.exports = [];\n' > "${T}/eslint.config.cjs"
-    _shim_dir="$(write_argv_stub eslint)"
-    _link="$(link_wrapper run-eslint)"
 
-    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${_link}" -a.js b.js
+    run_linked_wrapper "${T}" run-eslint eslint -a.js b.js
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     [ "${output}" = "$(expected_argv -- ./-a.js b.js)" ] || fail_with_run_output "${status}" "${output}" 0
 }
 
 @test "run-stylelint run through a symlink elsewhere finds dash-file-args and prefixes ./" {
-    local T _shim_dir _link
+    local T
     T="$(make_repo feature/run-stylelint-symlink-test)"
     printf '{}' > "${T}/package.json"
-    _shim_dir="$(write_argv_stub stylelint)"
-    _link="$(link_wrapper run-stylelint)"
 
-    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${_link}" -a.css b.css
+    run_linked_wrapper "${T}" run-stylelint stylelint -a.css b.css
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     [ "${output}" = "$(expected_argv -- ./-a.css b.css)" ] || fail_with_run_output "${status}" "${output}" 0
 }
 
 @test "run-pylint run through a symlink elsewhere finds dash-file-args and prefixes ./" {
-    local T _shim_dir _link
+    local T
     T="$(make_repo feature/run-pylint-symlink-test)"
-    _shim_dir="$(write_argv_stub pylint)"
-    _link="$(link_wrapper run-pylint)"
 
-    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${_link}" -a.py b.py
+    run_linked_wrapper "${T}" run-pylint pylint -a.py b.py
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     [ "${output}" = "$(expected_argv ./-a.py b.py)" ] || fail_with_run_output "${status}" "${output}" 0
