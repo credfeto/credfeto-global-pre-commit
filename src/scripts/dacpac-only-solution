@@ -22,7 +22,7 @@ COUNT=$(printf '%s\n' "$ALL_PROJECTS" | sed '/^$/d' | wc -l | tr -d '[:space:]')
 
 SOLE_PROJECT=$(printf '%s\n' "$ALL_PROJECTS" | sed '/^$/d')
 case "$SOLE_PROJECT" in
-    *.csproj | *.CSPROJ) ;;
+    *.[cC][sS][pP][rR][oO][jJ]) ;;
     *) exit 1 ;;
 esac
 
