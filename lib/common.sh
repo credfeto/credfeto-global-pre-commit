@@ -105,7 +105,7 @@ pipx_ensure() {
 # curl as a config on stdin from a here-document, so the token is never on
 # curl's command line (and so in a process listing), never in a set -x trace
 # (which shows neither here-document bodies nor the :+ tests below) and never
-# in curl's error messages. Without a token the request is sent as before.
+# in curl's error messages. Without a token the request is sent unauthenticated.
 #   $1 = GitHub owner/repo (e.g. rhysd/actionlint)
 github_latest_release_version() {
     local url="https://api.github.com/repos/$1/releases/latest"
