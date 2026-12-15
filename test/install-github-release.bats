@@ -23,12 +23,7 @@ setup() {
     FAKE_BIN="${BATS_TEST_TMPDIR}/bin"
     write_fake_sudo "${FAKE_BIN}"
 
-    cat > "${FAKE_BIN}/curl" <<'EOF'
-#!/bin/sh
-printf '%s\n' "$*" >> "$CURL_ARGV_LOG"
-case " $* " in
-    *" -K - "*) cat >> "$CURL_CONFIG_LOG" ;;
-esac
+    write_recording_fake_curl "${FAKE_BIN}/curl" <<'EOF'
 _out=""
 while [ $# -gt 0 ]; do
     [ "$1" = -o ] && _out="$2"

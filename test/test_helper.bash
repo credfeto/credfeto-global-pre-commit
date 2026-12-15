@@ -287,11 +287,30 @@ FAKE_GITHUB_TOKEN=fake-github-token-for-acceptance-tests
 # shellcheck disable=SC2034 # read by the suites via `load test_helper`
 FAKE_GH_TOKEN=fake-gh-token-for-acceptance-tests
 
+# write_recording_fake_curl <path>
+# Writes a fake curl script to <path> whose body is read from stdin, preceded
+# by a shebang and a preamble that appends the call's arguments, as one line,
+# to $CURL_ARGV_LOG and, when they include -K -, the config curl reads from
+# stdin to $CURL_CONFIG_LOG. Both are read when the fake runs, so the caller
+# exports them. The caller makes <path> executable.
+write_recording_fake_curl() {
+    {
+        cat <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" >> "$CURL_ARGV_LOG"
+case " $* " in
+    *" -K - "*) cat >> "$CURL_CONFIG_LOG" ;;
+esac
+EOF
+        cat
+    } > "$1"
+}
+
 # assert_token_sent_privately <token>
 # Succeeds when the suite's fake curl was sent the bearer header for <token> on
 # stdin and <token> is in neither curl's arguments nor the run's output. The
-# fake curl appends its arguments to $CURL_ARGV_LOG and any config it reads
-# from stdin (-K -) to $CURL_CONFIG_LOG.
+# fake curl (see write_recording_fake_curl) appends its arguments to
+# $CURL_ARGV_LOG and any config it reads from stdin (-K -) to $CURL_CONFIG_LOG.
 assert_token_sent_privately() {
     grep -Fxq "header = \"Authorization: Bearer $1\"" "${CURL_CONFIG_LOG}" \
         || fail_test "bearer header for $1 not sent: $(cat "${CURL_CONFIG_LOG}" 2>&1)"

@@ -770,12 +770,7 @@ write_actionlint_fakes() {
     : > "${CURL_ARGV_LOG}"
     export SHARED_BIN_DIR_TEST_OVERRIDE="${BATS_TEST_TMPDIR}/usr/local/bin"
     mkdir -p "${SHARED_BIN_DIR_TEST_OVERRIDE}"
-    cat > "${FAKE_BIN}/curl" <<'EOF'
-#!/bin/sh
-printf '%s\n' "$*" >> "$CURL_ARGV_LOG"
-case " $* " in
-    *" -K - "*) cat >> "$CURL_CONFIG_LOG" ;;
-esac
+    write_recording_fake_curl "${FAKE_BIN}/curl" <<'EOF'
 for _arg in "$@"; do
     case "$_arg" in
         https://*) _url="$_arg" ;;
