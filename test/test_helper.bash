@@ -242,15 +242,17 @@ write_tool() {
 
 # write_argv_stub <command>
 # Writes a <command> stub that prints its argument count, then each argument
-# as [<argument>] on its own line, and exits 0, and prints the directory
-# holding it for the caller to put on PATH. The count and brackets keep the
-# output unambiguous: a name holding a newline cannot be mistaken for two
-# arguments, and an empty argument still shows as [] where a bare empty last
-# line would be dropped from bats' $output.
+# as [<argument>] on its own line, and exits with $ARGV_STUB_EXIT (default 0),
+# read when the stub runs, so a test sets it in the environment it runs the
+# wrapper under to check that the wrapper passes the tool's exit status on.
+# Prints the directory holding the stub for the caller to put on PATH. The
+# count and brackets keep the output unambiguous: a name holding a newline
+# cannot be mistaken for two arguments, and an empty argument still shows as []
+# where a bare empty last line would be dropped from bats' $output.
 write_argv_stub() {
     local _shim_dir="${BATS_TEST_TMPDIR}/shim"
     # shellcheck disable=SC2016 # expanded by the stub when it runs, not here
-    write_tool "${_shim_dir}" "$1" 'printf "%s\n" "$#"; for a do printf "[%s]\n" "$a"; done'
+    write_tool "${_shim_dir}" "$1" 'printf "%s\n" "$#"; for a do printf "[%s]\n" "$a"; done; exit "${ARGV_STUB_EXIT:-0}"'
     printf '%s' "${_shim_dir}"
 }
 

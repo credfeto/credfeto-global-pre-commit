@@ -187,30 +187,16 @@ jobs:
 }
 
 # ── run-zizmor wrapper ────────────────────────────────────────────────────────
-# A stub zizmor that prints its argument count and then each argument in
-# brackets on its own line, and exits with ZIZMOR_STUB_EXIT, so the wrapper's
-# arguments and exit status are checked without zizmor installed.
+# A stub zizmor (see write_argv_stub) that prints its argument count and then
+# each argument in brackets on its own line, and exits with ARGV_STUB_EXIT, so
+# the wrapper's arguments and exit status are checked without zizmor installed.
 
 RUN_ZIZMOR="${REPO_DIR}/src/scripts/run-zizmor"
-
-# write_zizmor_stub
-# Writes a zizmor stub that prints its argument count, then each argument as
-# [<argument>] on its own line, and exits with $ZIZMOR_STUB_EXIT (default 0),
-# and prints the directory holding it for the caller to put on PATH. The count
-# and brackets keep the output unambiguous: a name holding a newline cannot be
-# mistaken for two arguments, and an empty argument still shows as [] where a
-# bare empty last line would be dropped from bats' $output.
-write_zizmor_stub() {
-    local _shim_dir="${BATS_TEST_TMPDIR}/shim"
-    # shellcheck disable=SC2016 # expanded by the stub when it runs, not here
-    write_tool "${_shim_dir}" zizmor 'printf "%s\n" "$#"; for a do printf "[%s]\n" "$a"; done; exit "${ZIZMOR_STUB_EXIT:-0}"'
-    printf '%s' "${_shim_dir}"
-}
 
 @test "run-zizmor runs zizmor offline on the given files when the repo has no zizmor config" {
     local T _shim_dir
     T="$(make_repo feature/run-zizmor-no-config-test)"
-    _shim_dir="$(write_zizmor_stub)"
+    _shim_dir="$(write_argv_stub zizmor)"
 
     run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml .github/actions/b/action.yml
 
@@ -224,7 +210,7 @@ write_zizmor_stub() {
     T="$(make_repo feature/run-zizmor-config-test)"
     mkdir -p "${T}/.github/linters"
     printf 'rules: {}\n' > "${T}/.github/linters/zizmor.yml"
-    _shim_dir="$(write_zizmor_stub)"
+    _shim_dir="$(write_argv_stub zizmor)"
 
     run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml
 
@@ -237,7 +223,7 @@ write_zizmor_stub() {
 @test "run-zizmor passes file names with spaces, quotes, glob characters, a leading dash, a newline and non-ASCII text through unchanged" {
     local T _shim_dir
     T="$(make_repo feature/run-zizmor-edge-names-test)"
-    _shim_dir="$(write_zizmor_stub)"
+    _shim_dir="$(write_argv_stub zizmor)"
     # Sort order: the input-class order of the shell edge-case test policy
     # (spaces, quotes, glob characters, leading dash, newline, non-ASCII text)
     local -a _names=(
@@ -258,7 +244,7 @@ write_zizmor_stub() {
 @test "run-zizmor runs zizmor offline with no file arguments when given none" {
     local T _shim_dir
     T="$(make_repo feature/run-zizmor-no-args-test)"
-    _shim_dir="$(write_zizmor_stub)"
+    _shim_dir="$(write_argv_stub zizmor)"
 
     run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}"
 
@@ -271,7 +257,7 @@ write_zizmor_stub() {
 @test "run-zizmor passes an empty argument through unchanged" {
     local T _shim_dir
     T="$(make_repo feature/run-zizmor-empty-arg-test)"
-    _shim_dir="$(write_zizmor_stub)"
+    _shim_dir="$(write_argv_stub zizmor)"
 
     run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml ''
 
@@ -282,9 +268,9 @@ write_zizmor_stub() {
 @test "run-zizmor exits with zizmor's findings exit status" {
     local T _shim_dir
     T="$(make_repo feature/run-zizmor-exit-status-test)"
-    _shim_dir="$(write_zizmor_stub)"
+    _shim_dir="$(write_argv_stub zizmor)"
 
-    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" ZIZMOR_STUB_EXIT=13 "${RUN_ZIZMOR}" .github/workflows/a.yml
+    run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" ARGV_STUB_EXIT=13 "${RUN_ZIZMOR}" .github/workflows/a.yml
 
     [ "${status}" -eq 13 ] || fail_with_run_output "${status}" "${output}" 13
 }
