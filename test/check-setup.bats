@@ -266,6 +266,7 @@ write_shared_cscleanup() {
     run_check_setup
 
     local _tool
+    # Sort order: the order check-setup prints these tools' install hints in
     for _tool in pre-commit yamllint flake8 zizmor; do
         [[ "${output}" == *"  ${_tool}: "*"(umask 022 && sudo env PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin PIPX_MAN_DIR=/usr/local/share/man pipx install ${_tool}) && sudo chmod -R a+rX /opt/pipx"* ]] \
             || fail_with_run_output "${status}" "${output}" "any"
@@ -419,13 +420,15 @@ write_shared_cscleanup() {
 
 @test "check-setup accepts every pipx tool and gives no install hint for them when they are on PATH" {
     local _tool
-    for _tool in check-merge-conflict sqlfluff cfn-lint pylint ansible-lint zizmor; do
+    # Sort order: alphabetical, ascending, case-insensitive
+    for _tool in ansible-lint cfn-lint check-merge-conflict pylint sqlfluff zizmor; do
         write_tool "${FAKE_HOME}/.local/bin" "${_tool}"
     done
 
     run_check_setup PATH="${FAKE_HOME}/.local/bin:${FAKE_BIN}"
 
-    for _tool in pre-commit-hooks sqlfluff cfn-lint pylint ansible-lint zizmor; do
+    # Sort order: alphabetical, ascending, case-insensitive
+    for _tool in ansible-lint cfn-lint pre-commit-hooks pylint sqlfluff zizmor; do
         [[ "${output}" != *"  ${_tool}: "* ]] \
             || fail_with_run_output "${status}" "${output}" "any"
     done
