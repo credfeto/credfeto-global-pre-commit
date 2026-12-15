@@ -90,6 +90,8 @@ LTS and a real file, not a link (e.g. into an nvm Node under `$HOME`).
   API. When `GITHUB_TOKEN` (or, if that is unset or empty, `GH_TOKEN`) is set, it is
   sent as a bearer token, so the lookups are not held to the unauthenticated limit of
   60 requests an hour per IP address. Without a token they are sent unauthenticated.
+  If GitHub rejects the token (HTTP 401, for example because it is stale or revoked),
+  a warning is printed and the lookup is retried once without it.
 - The .NET SDK is not installed: install it separately and the script will pick it up
   automatically.
 - `cscleanup` is installed twice. The first copy is a local `dotnet` tool in the

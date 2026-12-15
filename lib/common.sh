@@ -106,16 +106,31 @@ pipx_ensure() {
 # curl's command line (and so in a process listing), never in a set -x trace
 # (which shows neither here-document bodies nor the :+ tests below) and never
 # in curl's error messages. Without a token the request is sent unauthenticated.
+# When GitHub rejects the token with HTTP 401 (stale, revoked or invalid), the
+# lookup warns and is retried once unauthenticated; any other failure fails it.
+# The config asks curl to append the HTTP status as a last line, which -f still
+# writes when it fails the request, so the 401 is told apart from other errors.
 #   $1 = GitHub owner/repo (e.g. rhysd/actionlint)
 github_latest_release_version() {
-    local url="https://api.github.com/repos/$1/releases/latest"
+    local url="https://api.github.com/repos/$1/releases/latest" response
     if [ -n "${GITHUB_TOKEN:+set}${GH_TOKEN:+set}" ]; then
-        curl -sSf -K - "$url" <<EOF
+        if response=$(curl -sSf -K - "$url" <<EOF
 header = "Authorization: Bearer ${GITHUB_TOKEN:-${GH_TOKEN:-}}"
+write-out = "\n%{http_code}"
 EOF
+        ); then
+            response=${response%$'\n'*}
+        elif [ "${response##*$'\n'}" = 401 ]; then
+            warn "GitHub rejected the token (HTTP 401); retrying the $1 release lookup unauthenticated"
+            response=$(curl -sSf "$url") || return
+        else
+            return 1
+        fi
     else
-        curl -sSf "$url"
-    fi | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'].lstrip('v'))"
+        response=$(curl -sSf "$url") || return
+    fi
+    printf '%s\n' "$response" \
+        | python3 -c "import json,sys; print(json.load(sys.stdin)['tag_name'].lstrip('v'))"
 }
 
 # Fetch the latest release tag from GitHub and install the binary to /usr/local/bin.

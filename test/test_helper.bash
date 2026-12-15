@@ -297,8 +297,12 @@ FAKE_GH_TOKEN=fake-gh-token-for-acceptance-tests
 # to $CURL_ARGV_LOG and, when they include -K -, the config curl reads from
 # stdin to $CURL_CONFIG_LOG. It exports both, under $BATS_TEST_TMPDIR, and
 # empties the argument log; call it in the test's own shell, not a
-# subshell, so the exports reach the fake. <path> is made readable and
-# executable by every user with the host chmod, as write_tool does.
+# subshell, so the exports reach the fake. When that config asks for the HTTP
+# status as a last line (write-out = "\n%{http_code}"), the fake writes it as
+# real curl with -f does: 200 after a body on success and 000 on a failure,
+# and, when $FAKE_CURL_AUTH_STATUS is set, that status alone with exit 22,
+# before the body runs. <path> is made readable and executable by every user
+# with the host chmod, as write_tool does.
 write_recording_fake_curl() {
     export CURL_ARGV_LOG="${BATS_TEST_TMPDIR}/curl-argv.log"
     export CURL_CONFIG_LOG="${BATS_TEST_TMPDIR}/curl-config.log"
@@ -308,7 +312,19 @@ write_recording_fake_curl() {
 #!/bin/sh
 printf '%s\n' "$*" >> "$CURL_ARGV_LOG"
 case " $* " in
-    *" -K - "*) cat >> "$CURL_CONFIG_LOG" ;;
+    *" -K - "*)
+        _config=$(cat)
+        printf '%s\n' "$_config" >> "$CURL_CONFIG_LOG"
+        case "$_config" in
+            *'write-out = "\n%{http_code}"'*)
+                if [ -n "${FAKE_CURL_AUTH_STATUS:-}" ]; then
+                    printf '\n%s' "$FAKE_CURL_AUTH_STATUS"
+                    exit 22
+                fi
+                trap '_rc=$?; if [ "$_rc" -eq 0 ]; then printf "\n200"; else printf "\n000"; fi; exit "$_rc"' EXIT
+                ;;
+        esac
+        ;;
 esac
 EOF
         cat

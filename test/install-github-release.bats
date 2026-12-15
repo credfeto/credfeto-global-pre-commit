@@ -7,7 +7,8 @@
 # it unusable by others), and the temporary directory is removed whether the
 # install succeeds, fails or is interrupted. The latest-release lookup sends
 # GITHUB_TOKEN as a bearer header on curl's stdin when it is set, and no
-# Authorization header when no token is set.
+# Authorization header when no token is set. (The retry without the token after
+# a 401 is covered in install-deps-common.bats.)
 #
 # Never runs real sudo or touches /usr/local/bin: sudo, curl and install are
 # fakes on PATH, and the fake install only records what it was asked to do.

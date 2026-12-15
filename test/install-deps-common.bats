@@ -1011,6 +1011,63 @@ run_actionlint_strict() {
     assert_token_sent_privately "${FAKE_GITHUB_TOKEN}" https://api.github.com/repos/rhysd/actionlint/releases/latest
 }
 
+@test "install_shared_actionlint retries the lookup once unauthenticated, with a warning, when GitHub rejects the token with 401" {
+    write_actionlint_fakes 1.7.12
+    local _url=https://api.github.com/repos/rhysd/actionlint/releases/latest
+
+    GITHUB_TOKEN="${FAKE_GITHUB_TOKEN}" FAKE_CURL_AUTH_STATUS=401 ARCH_GO=amd64 \
+        run_helper install_shared_actionlint
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "${output}" == *"warning: GitHub rejected the token (HTTP 401); retrying the rhysd/actionlint release lookup unauthenticated"* ]] \
+        || fail_with_run_output "${status}" "${output}" "a retry warning"
+    [[ "${output}" == *"actionlint 1.7.12 already installed in ${SHARED_BIN_DIR_TEST_OVERRIDE}, skipping"* ]] \
+        || fail_with_run_output "${status}" "${output}" "the version from the unauthenticated retry"
+    assert_token_sent_privately "${FAKE_GITHUB_TOKEN}" "${_url}"
+    [ "$(sed -n 2p "${CURL_ARGV_LOG}")" = "-sSf ${_url}" ] \
+        || fail_test "no unauthenticated retry: $(cat "${CURL_ARGV_LOG}")"
+    [ "$(wc -l < "${CURL_ARGV_LOG}")" -eq 2 ] || fail_test "curl not called exactly twice: $(cat "${CURL_ARGV_LOG}")"
+}
+
+@test "install_shared_actionlint fails without retrying when GitHub refuses the token with a status other than 401" {
+    write_actionlint_fakes ""
+
+    GITHUB_TOKEN="${FAKE_GITHUB_TOKEN}" FAKE_CURL_AUTH_STATUS=403 ARCH_GO=amd64 \
+        run_helper install_shared_actionlint
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"failed to fetch the latest actionlint version"* ]] \
+        || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" != *"retrying"* ]] || fail_with_run_output "${status}" "${output}" "no retry warning"
+    assert_token_sent_privately "${FAKE_GITHUB_TOKEN}" https://api.github.com/repos/rhysd/actionlint/releases/latest
+    [ "$(wc -l < "${CURL_ARGV_LOG}")" -eq 1 ] || fail_test "curl called more than once: $(cat "${CURL_ARGV_LOG}")"
+}
+
+@test "install_shared_actionlint fails without retrying when the lookup fails and no token is set" {
+    write_actionlint_fakes ""
+
+    FAKE_CURL_FAIL=api.github.com FAKE_CURL_AUTH_STATUS=401 ARCH_GO=amd64 \
+        run_helper install_shared_actionlint
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"failed to fetch the latest actionlint version"* ]] \
+        || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" != *"retrying"* ]] || fail_with_run_output "${status}" "${output}" "no retry warning"
+    assert_no_token_sent https://api.github.com/repos/rhysd/actionlint/releases/latest
+    [ "$(wc -l < "${CURL_ARGV_LOG}")" -eq 1 ] || fail_test "curl called more than once: $(cat "${CURL_ARGV_LOG}")"
+}
+
+@test "install_shared_actionlint fails without retrying when the authenticated lookup fails before any HTTP status" {
+    write_actionlint_fakes ""
+
+    GITHUB_TOKEN="${FAKE_GITHUB_TOKEN}" FAKE_CURL_FAIL=api.github.com ARCH_GO=amd64 \
+        run_helper install_shared_actionlint
+
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" != *"retrying"* ]] || fail_with_run_output "${status}" "${output}" "no retry warning"
+    [ "$(wc -l < "${CURL_ARGV_LOG}")" -eq 1 ] || fail_test "curl called more than once: $(cat "${CURL_ARGV_LOG}")"
+}
+
 @test "install_shared_actionlint fails, without installing, when the tarball download fails" {
     write_actionlint_fakes ""
 
