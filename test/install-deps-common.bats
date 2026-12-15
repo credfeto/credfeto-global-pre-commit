@@ -18,9 +18,6 @@ load test_helper
 bats_require_minimum_version 1.5.0
 
 setup() {
-    # A token in the caller's environment would be sent by every release
-    # lookup; tests that need one set it themselves.
-    unset GITHUB_TOKEN GH_TOKEN
     FAKE_BIN="${BATS_TEST_TMPDIR}/bin"
     FAKE_GOPATH="${BATS_TEST_TMPDIR}/gopath"
     FAKE_HOME="${BATS_TEST_TMPDIR}/home"

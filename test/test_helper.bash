@@ -34,6 +34,10 @@ for _dotnet_tool_var in $(compgen -e DOTNET_TOOL_RUN_); do
 done
 unset _dotnet_tool_var
 
+# A GitHub token in the caller's environment would be sent by every release
+# lookup in lib/common.sh; tests that need one set it themselves.
+unset GITHUB_TOKEN GH_TOKEN
+
 # ── pre-commit store isolation ────────────────────────────────────────────────
 # pre-commit records every config it runs in a SQLite database in its store
 # (default ~/.cache/pre-commit/db.db). Under bats --jobs, concurrent tests all
