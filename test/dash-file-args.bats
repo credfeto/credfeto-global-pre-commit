@@ -58,6 +58,7 @@ run_linked_wrapper() {
         "-"
         ""
     )
+    # Sort order: the same order as _given, entry for entry.
     local _expected=(
         "with space.x"
         "quote'd \"name\".x"
