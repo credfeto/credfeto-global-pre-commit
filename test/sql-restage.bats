@@ -12,10 +12,10 @@
 load test_helper
 
 # Every test puts make_sqlfluff_shim's directory on the hook's PATH, so the
-# hook's tsqllint step runs the stub there. This export cannot live in
-# make_sqlfluff_shim, which tests call in a $(...) subshell.
+# hook's tsqllint step runs the stub stub_tsqllint puts there. This cannot live
+# in make_sqlfluff_shim, which tests call in a $(...) subshell.
 setup() {
-    export DOTNET_TOOL_RUN_TSQLLINT=global
+    stub_tsqllint "${BATS_TEST_TMPDIR}/shim"
 }
 
 # make_sqlfluff_shim [lock-index|fail-fix|no-change]
@@ -25,9 +25,8 @@ setup() {
 # .git/index.lock once it has fixed the files, as another git process holding
 # the index would, so only the hook's re-stage of the fixes fails. With
 # fail-fix, sqlfluff fix fixes the files and then exits 1. With no-change,
-# sqlfluff fix leaves every file as it is. The directory also holds a tsqllint
-# stub that passes, which setup() makes the hook run, as stub_tsqllint in
-# test_helper.bash describes.
+# sqlfluff fix leaves every file as it is. The directory also holds the
+# tsqllint stub that setup() puts there.
 make_sqlfluff_shim() {
     local _shim_dir="${BATS_TEST_TMPDIR}/shim"
     mkdir -p "${_shim_dir}"
@@ -59,7 +58,6 @@ EOF
         esac
     } > "${_shim_dir}/sqlfluff"
     chmod +x "${_shim_dir}/sqlfluff"
-    write_tool "${_shim_dir}" tsqllint
     printf '%s' "${_shim_dir}"
 }
 
