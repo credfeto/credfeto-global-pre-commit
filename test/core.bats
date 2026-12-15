@@ -384,19 +384,37 @@ load test_helper
     [ "${status}" -eq 0 ]
 }
 
-# Stages $1 (a tool config file name, at the repo root) on a fresh repo on a
-# feature branch and asserts the hook rejects it as a protected linter config,
-# naming the file in its list of offending paths.
+# Stages $1 (a tool config file path relative to the repo root, such as
+# .yamllint or .github/zizmor.yml; any parent directory is created) on a fresh
+# repo on a feature branch and asserts the hook rejects it as a protected
+# linter config, naming the file in its list of offending paths.
 assert_linter_config_rejected() {
     local T
     T="$(make_repo feature/linter-config-test)"
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/$(dirname "$1")"
     printf '{}\n' > "${T}/$1"
     git -C "${T}" add .pre-commit-config.yaml "$1"
     run_hook "${T}"
     [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
     [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
     [[ "${output}" == *"  $1"* ]] || fail_with_run_output "${status}" "${output}" 1
+}
+
+# Stages a new workflow file .github/workflows/$1 (a file name that is also a
+# protected tool config name at the repo root or in .github/, such as
+# zizmor.yml) on a fresh non-template repo on a feature branch and asserts the
+# hook allows it, because the protection matches config paths, not file names.
+assert_workflow_named_allowed() {
+    local T
+    T="$(make_repo feature/workflow-named-config-test)"
+    git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
+    mkdir -p "${T}/.github/workflows"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    printf -- '---\nname: %s\n' "${1%.*}" > "${T}/.github/workflows/$1"
+    git -C "${T}" add .pre-commit-config.yaml ".github/workflows/$1"
+    run_hook "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
 }
 
 @test "staging .checkov.yml in non-hooks repo is rejected" {
@@ -853,26 +871,11 @@ assert_linter_config_rejected() {
 }
 
 @test "staging .github/zizmor.yml in non-hooks repo is rejected" {
-    local T
-    T="$(make_repo feature/zizmor-github-yml-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    mkdir -p "${T}/.github"
-    printf 'rules: {}\n' > "${T}/.github/zizmor.yml"
-    git -C "${T}" add .pre-commit-config.yaml .github/zizmor.yml
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_rejected .github/zizmor.yml
 }
 
 @test "adding a workflow named zizmor.yml in a non-template repo is allowed" {
-    local T
-    T="$(make_repo feature/zizmor-workflow-nontemplate-test)"
-    git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
-    mkdir -p "${T}/.github/workflows"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf -- '---\nname: zizmor\n' > "${T}/.github/workflows/zizmor.yml"
-    git -C "${T}" add .pre-commit-config.yaml .github/workflows/zizmor.yml
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_workflow_named_allowed zizmor.yml
 }
 
 @test "staging zizmor.yaml in non-hooks repo is rejected" {
@@ -880,72 +883,27 @@ assert_linter_config_rejected() {
 }
 
 @test "staging .github/zizmor.yaml in non-hooks repo is rejected" {
-    local T
-    T="$(make_repo feature/zizmor-github-yaml-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    mkdir -p "${T}/.github"
-    printf 'rules: {}\n' > "${T}/.github/zizmor.yaml"
-    git -C "${T}" add .pre-commit-config.yaml .github/zizmor.yaml
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_rejected .github/zizmor.yaml
 }
 
 @test "adding a workflow named zizmor.yaml in a non-template repo is allowed" {
-    local T
-    T="$(make_repo feature/zizmor-yaml-workflow-nontemplate-test)"
-    git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
-    mkdir -p "${T}/.github/workflows"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf -- '---\nname: zizmor\n' > "${T}/.github/workflows/zizmor.yaml"
-    git -C "${T}" add .pre-commit-config.yaml .github/workflows/zizmor.yaml
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_workflow_named_allowed zizmor.yaml
 }
 
 @test "staging .github/actionlint.yml in non-hooks repo is rejected" {
-    local T
-    T="$(make_repo feature/actionlint-github-yml-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    mkdir -p "${T}/.github"
-    printf 'self-hosted-runner:\n  labels: []\n' > "${T}/.github/actionlint.yml"
-    git -C "${T}" add .pre-commit-config.yaml .github/actionlint.yml
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_rejected .github/actionlint.yml
 }
 
 @test "adding a workflow named actionlint.yml in a non-template repo is allowed" {
-    local T
-    T="$(make_repo feature/actionlint-workflow-nontemplate-test)"
-    git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
-    mkdir -p "${T}/.github/workflows"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf -- '---\nname: actionlint\n' > "${T}/.github/workflows/actionlint.yml"
-    git -C "${T}" add .pre-commit-config.yaml .github/workflows/actionlint.yml
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_workflow_named_allowed actionlint.yml
 }
 
 @test "staging .github/actionlint.yaml in non-hooks repo is rejected" {
-    local T
-    T="$(make_repo feature/actionlint-github-yaml-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    mkdir -p "${T}/.github"
-    printf 'self-hosted-runner:\n  labels: []\n' > "${T}/.github/actionlint.yaml"
-    git -C "${T}" add .pre-commit-config.yaml .github/actionlint.yaml
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_rejected .github/actionlint.yaml
 }
 
 @test "adding a workflow named actionlint.yaml in a non-template repo is allowed" {
-    local T
-    T="$(make_repo feature/actionlint-yaml-workflow-nontemplate-test)"
-    git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
-    mkdir -p "${T}/.github/workflows"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf -- '---\nname: actionlint\n' > "${T}/.github/workflows/actionlint.yaml"
-    git -C "${T}" add .pre-commit-config.yaml .github/workflows/actionlint.yaml
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_workflow_named_allowed actionlint.yaml
 }
 
 @test "staging trivy.yaml in non-hooks repo is rejected" {
@@ -953,15 +911,7 @@ assert_linter_config_rejected() {
 }
 
 @test "adding a workflow named trivy.yaml in a non-template repo is allowed" {
-    local T
-    T="$(make_repo feature/trivy-workflow-nontemplate-test)"
-    git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
-    mkdir -p "${T}/.github/workflows"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf -- '---\nname: trivy\n' > "${T}/.github/workflows/trivy.yaml"
-    git -C "${T}" add .pre-commit-config.yaml .github/workflows/trivy.yaml
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_workflow_named_allowed trivy.yaml
 }
 
 @test "staging .gitattributes in non-hooks repo is rejected (was missing entirely)" {
