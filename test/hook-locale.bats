@@ -9,7 +9,7 @@ load test_helper
 # Creates a repo whose only hook records the LC_ALL it sees and the encoding
 # Python picks in $BATS_TEST_TMPDIR/seen, with one staged file, and prints its path.
 # Python runs isolated (-I, which implies -E) so an inherited PYTHONUTF8 or other
-# PYTHON* variable cannot change the encoding it reports (#375); only the locale
+# PYTHON* variable cannot change the encoding it reports; only the locale
 # the hook sets decides it.
 make_probe_repo() {
     local _t _probe="${BATS_TEST_TMPDIR}/probe"

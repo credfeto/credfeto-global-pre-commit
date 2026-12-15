@@ -64,9 +64,8 @@ _ACTUAL_DOTNET_REAL="$(readlink -f "${_ACTUAL_DOTNET_BIN}" 2>/dev/null || echo "
 # _path_without_foreign_dotnet <path>
 # Prints <path> without every directory that holds an executable dotnet not
 # resolving to _EXPECTED_DOTNET, so the first dotnet left (if any) is the
-# expected one. Removing only the first such directory left any later one for
-# the hook to find once the first was gone (#374). A directory whose dotnet is
-# the expected install (e.g. /usr/bin with a symlink to it) is kept.
+# expected one. A directory whose dotnet is the expected install (e.g. /usr/bin
+# with a symlink to it) is kept.
 _path_without_foreign_dotnet() {
     local _entry _candidate
     local -a _entries _kept=()
