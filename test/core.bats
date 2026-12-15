@@ -899,6 +899,108 @@ load test_helper
     [ "${status}" -eq 1 ]
 }
 
+# Stages $2 (a tool config file name, at the repo root) on a fresh repo and
+# asserts the hook rejects it as a protected linter config, naming the file in
+# its list of offending paths.
+assert_linter_config_rejected() {
+    local T
+    T="$(make_repo "feature/$1")"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    printf '{}\n' > "${T}/$2"
+    git -C "${T}" add .pre-commit-config.yaml "$2"
+    run_hook "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"  $2"* ]] || fail_with_run_output "${status}" "${output}" 1
+}
+
+@test "staging .checkov.yml in non-hooks repo is rejected" {
+    assert_linter_config_rejected checkov-yml-test .checkov.yml
+}
+
+@test "staging .ansible-lint.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected ansible-lint-yaml-test .ansible-lint.yaml
+}
+
+@test "staging .cfnlintrc in non-hooks repo is rejected" {
+    assert_linter_config_rejected cfnlintrc-test .cfnlintrc
+}
+
+@test "staging .cfnlintrc.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected cfnlintrc-yaml-test .cfnlintrc.yaml
+}
+
+@test "staging .yamllint in non-hooks repo is rejected" {
+    assert_linter_config_rejected yamllint-noext-test .yamllint
+}
+
+@test "staging .yamllint.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected yamllint-yaml-test .yamllint.yaml
+}
+
+@test "staging .golangci.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected golangci-yaml-test .golangci.yaml
+}
+
+@test "staging .golangci.json in non-hooks repo is rejected" {
+    assert_linter_config_rejected golangci-json-test .golangci.json
+}
+
+@test "staging .golangci.toml in non-hooks repo is rejected" {
+    assert_linter_config_rejected golangci-toml-test .golangci.toml
+}
+
+@test "staging .stylelintrc in non-hooks repo is rejected" {
+    assert_linter_config_rejected stylelintrc-test .stylelintrc
+}
+
+@test "staging .stylelintrc.yml in non-hooks repo is rejected" {
+    assert_linter_config_rejected stylelintrc-yml-test .stylelintrc.yml
+}
+
+@test "staging .stylelintrc.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected stylelintrc-yaml-test .stylelintrc.yaml
+}
+
+@test "staging .textlintrc.json in non-hooks repo is rejected" {
+    assert_linter_config_rejected textlintrc-json-test .textlintrc.json
+}
+
+@test "staging .textlintrc.yml in non-hooks repo is rejected" {
+    assert_linter_config_rejected textlintrc-yml-test .textlintrc.yml
+}
+
+@test "staging .textlintrc.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected textlintrc-yaml-test .textlintrc.yaml
+}
+
+@test "staging .groovylintrc in non-hooks repo is rejected" {
+    assert_linter_config_rejected groovylintrc-test .groovylintrc
+}
+
+@test "staging .groovylintrc.yml in non-hooks repo is rejected" {
+    assert_linter_config_rejected groovylintrc-yml-test .groovylintrc.yml
+}
+
+@test "staging .groovylintrc.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected groovylintrc-yaml-test .groovylintrc.yaml
+}
+
+@test "staging .csharpierrc.json in non-hooks repo is rejected" {
+    assert_linter_config_rejected csharpierrc-json-test .csharpierrc.json
+}
+
+@test "staging .csharpierrc.yml in non-hooks repo is rejected" {
+    assert_linter_config_rejected csharpierrc-yml-test .csharpierrc.yml
+}
+
+@test "staging .csharpierrc.yaml in non-hooks repo is rejected" {
+    assert_linter_config_rejected csharpierrc-yaml-test .csharpierrc.yaml
+}
+
+@test "staging .tflint.json in non-hooks repo is rejected" {
+    assert_linter_config_rejected tflint-json-test .tflint.json
+}
 # ── clean commit ──────────────────────────────────────────────────────────────
 
 @test "clean commit on feature branch passes" {

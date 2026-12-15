@@ -168,15 +168,15 @@ is_protected_everywhere_file() {
     esac
     case "${1##*/}" in
         .shellcheckrc) return 0 ;;
-        .checkov.yaml) return 0 ;;
+        .checkov.yaml | .checkov.yml) return 0 ;;
         .clang-format) return 0 ;;
         .editorconfig) return 0 ;;
-        .csharpierrc) return 0 ;;
-        .ansible-lint | .ansible-lint.yml) return 0 ;;
+        .csharpierrc | .csharpierrc.json | .csharpierrc.yml | .csharpierrc.yaml) return 0 ;;
+        .ansible-lint | .ansible-lint.yml | .ansible-lint.yaml) return 0 ;;
         .arm-ttk.psd1) return 0 ;;
-        .cfnlintrc.yml) return 0 ;;
+        .cfnlintrc | .cfnlintrc.yml | .cfnlintrc.yaml) return 0 ;;
         .coffee-lint.json) return 0 ;;
-        .stylelintrc.json) return 0 ;;
+        .stylelintrc | .stylelintrc.json | .stylelintrc.yml | .stylelintrc.yaml) return 0 ;;
         .hadolint.yml | .hadolint.yaml) return 0 ;;
         .editorconfig-checker.json) return 0 ;;
         # .gitleaks (no extension) is the real filename in use (confirmed
@@ -185,8 +185,8 @@ is_protected_everywhere_file() {
         # #186 follow-up: this bug predates the regex-to-case-arm refactor).
         .gitleaks | .gitleaks.toml) return 0 ;;
         .gitattributes) return 0 ;;
-        .golangci.yml) return 0 ;;
-        .groovylintrc.json) return 0 ;;
+        .golangci.yml | .golangci.yaml | .golangci.json | .golangci.toml) return 0 ;;
+        .groovylintrc | .groovylintrc.json | .groovylintrc.yml | .groovylintrc.yaml) return 0 ;;
         .htmlhintrc) return 0 ;;
         sun_checks.xml | google_checks.xml) return 0 ;;
         eslint.config.mjs) return 0 ;;
@@ -211,12 +211,13 @@ is_protected_everywhere_file() {
         .scalafmt.conf) return 0 ;;
         .snakefmt.toml) return 0 ;;
         .codespellrc) return 0 ;;
-        .tflint.hcl) return 0 ;;
-        .textlintrc) return 0 ;;
+        .tflint.hcl | .tflint.json) return 0 ;;
+        .textlintrc | .textlintrc.json | .textlintrc.yml | .textlintrc.yaml) return 0 ;;
         # .yamllint.yml is the real filename in use (confirmed against
-        # funfair-server-template); .yaml-lint.yml kept in case it's used
+        # funfair-server-template); .yamllint and .yamllint.yaml are the other
+        # names yamllint reads. .yaml-lint.yml kept in case it's used
         # elsewhere -- same pre-existing naming bug as .gitleaks above.
-        .yamllint.yml | .yaml-lint.yml) return 0 ;;
+        .yamllint | .yamllint.yml | .yamllint.yaml | .yaml-lint.yml) return 0 ;;
         pre-release.rule-settings.json) return 0 ;;
         release.rule-settings.json) return 0 ;;
         .markdownlintignore) return 0 ;;
