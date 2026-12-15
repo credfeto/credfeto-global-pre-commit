@@ -215,11 +215,8 @@ write_zizmor_stub() {
     run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml .github/actions/b/action.yml
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [ "${output}" = "4
-[--offline]
-[--]
-[.github/workflows/a.yml]
-[.github/actions/b/action.yml]" ] || fail_with_run_output "${status}" "${output}" 0
+    [ "${output}" = "$(expected_argv --offline -- .github/workflows/a.yml .github/actions/b/action.yml)" ] \
+        || fail_with_run_output "${status}" "${output}" 0
 }
 
 @test "run-zizmor passes the repo's .github/linters/zizmor.yml to zizmor" {
@@ -232,19 +229,15 @@ write_zizmor_stub() {
     run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [ "${output}" = "5
-[--offline]
-[--config]
-[$(git -C "${T}" rev-parse --show-toplevel)/.github/linters/zizmor.yml]
-[--]
-[.github/workflows/a.yml]" ] || fail_with_run_output "${status}" "${output}" 0
+    [ "${output}" = "$(expected_argv --offline \
+        --config "$(git -C "${T}" rev-parse --show-toplevel)/.github/linters/zizmor.yml" \
+        -- .github/workflows/a.yml)" ] || fail_with_run_output "${status}" "${output}" 0
 }
 
 @test "run-zizmor passes file names with spaces, quotes, glob characters, a leading dash, a newline and non-ASCII text through unchanged" {
     local T _shim_dir
     T="$(make_repo feature/run-zizmor-edge-names-test)"
     _shim_dir="$(write_zizmor_stub)"
-    local _name
     # Sort order: the input-class order of the shell edge-case test policy
     # (spaces, quotes, glob characters, leading dash, newline, non-ASCII text)
     local -a _names=(
@@ -259,14 +252,7 @@ write_zizmor_stub() {
     run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" "${_names[@]}"
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    local _expected="$((${#_names[@]} + 2))
-[--offline]
-[--]"
-    for _name in "${_names[@]}"; do
-        _expected="${_expected}
-[${_name}]"
-    done
-    [ "${output}" = "${_expected}" ] || fail_with_run_output "${status}" "${output}" 0
+    [ "${output}" = "$(expected_argv --offline -- "${_names[@]}")" ] || fail_with_run_output "${status}" "${output}" 0
 }
 
 @test "run-zizmor runs zizmor offline with no file arguments when given none" {
@@ -277,9 +263,7 @@ write_zizmor_stub() {
     run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}"
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [ "${output}" = "2
-[--offline]
-[--]" ] || fail_with_run_output "${status}" "${output}" 0
+    [ "${output}" = "$(expected_argv --offline --)" ] || fail_with_run_output "${status}" "${output}" 0
 }
 
 # The empty argument is last, where an output of one bare line per argument
@@ -292,11 +276,7 @@ write_zizmor_stub() {
     run_in_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${RUN_ZIZMOR}" .github/workflows/a.yml ''
 
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-    [ "${output}" = "4
-[--offline]
-[--]
-[.github/workflows/a.yml]
-[]" ] || fail_with_run_output "${status}" "${output}" 0
+    [ "${output}" = "$(expected_argv --offline -- .github/workflows/a.yml '')" ] || fail_with_run_output "${status}" "${output}" 0
 }
 
 @test "run-zizmor exits with zizmor's findings exit status" {
