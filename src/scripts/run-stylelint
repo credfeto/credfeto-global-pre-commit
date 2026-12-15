@@ -6,12 +6,8 @@
 REPO_ROOT=$(git rev-parse --show-toplevel)
 [ -f "$REPO_ROOT/package.json" ] || exit 0
 
-for _arg do
-    shift
-    case "$_arg" in
-        -*) set -- "$@" "./$_arg" ;;
-        *) set -- "$@" "$_arg" ;;
-    esac
-done
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+# shellcheck source=src/scripts/lib/dash-file-args.sh
+. "$SCRIPT_DIR/lib/dash-file-args.sh"
 
 exec stylelint -- "$@"
