@@ -91,6 +91,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Check BIND zone files with named-checkzone and the zone linter (#334)
 - Run the zizmor GitHub Actions security scanner on workflows and composite actions, offline (#368)
 - zizmor is installed for all users via pipx in install-deps-arch/-debian and checked by check-setup
+- Protect zizmor.yml and zizmor.yaml from add, change or delete at their config locations (#378)
+- Protect .github/actionlint.yaml from add, change or delete (#380)
 
 ### Fixed
 - Hooks get a UTF-8 locale when the caller sets LC_ALL=C, so ansible-lint no longer fails (#361)
@@ -191,7 +193,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Fix shellcheck SC2337 pipefail race in the install-deps locale checks
 - Fix SQL hook tests failing on hosts with dotnet and tsqllint installed
 - Fix hook-locale LANG test failing when the caller exports LC_ALL
-- zizmor.yml is protected only at its config locations, so a workflow of that name is not blocked
+- eslint, stylelint and pylint wrappers no longer read file names starting with '-' as options (#377)
+- GitHub latest-release lookups in install scripts send GITHUB_TOKEN or GH_TOKEN when set (#376)
+- SQL and dotnet tests hide every non-standard dotnet from TEST_PATH (#374)
+- Hook-locale tests ignore an inherited PYTHONUTF8 (#375)
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
@@ -237,6 +242,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Run tsqllint without DOTNET_ROLL_FORWARD; install dotnet tools with --allow-roll-forward
 - buildtest - pack reuses the earlier build and reports per-package pack timings (#329)
 - Shellcheck default memory cap raised from 2 GiB to 6 GiB so large clean scripts pass - #344
+- Protect actionlint.yml and trivy.yaml only at config locations, not in any directory (#378)
+- README Scripts table documents the missing scripts and the scripts/lib helpers (#379)
 
 ### Deprecated
 ### Removed
