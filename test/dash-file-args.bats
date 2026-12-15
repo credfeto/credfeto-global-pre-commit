@@ -2,8 +2,8 @@
 # Acceptance tests for src/scripts/lib/dash-file-args.sh, which run-eslint,
 # run-pylint and run-stylelint source to prefix ./ to each of their own
 # arguments that starts with '-'. The lib is sourced directly by an inner sh
-# that prints its positional parameters afterwards, in write_argv_stub's
-# format; the wrappers are also run through a symlink in another directory, as
+# that then passes its positional parameters to a write_argv_stub stub to
+# print; the wrappers are also run through a symlink in another directory, as
 # a per-user install links them into ~/.local/bin, so the lib must be found
 # next to the wrapper's real path rather than next to the link.
 
@@ -13,15 +13,17 @@ LIB="${REPO_DIR}/src/scripts/lib/dash-file-args.sh"
 
 # run_lib [arg ...]
 # Sources $LIB with no arguments from an inner sh whose positional parameters
-# are the given arguments, then prints them as write_argv_stub's stub does.
-# The lib's path reaches the inner sh through the environment, so it is not
+# are the given arguments, then execs a write_argv_stub stub with them, so
+# they are printed in the format expected_argv checks against. The lib's and
+# the stub's paths reach the inner sh through the environment, so neither is
 # one of the positional parameters being rewritten.
 run_lib() {
+    local _stub
+    _stub="$(write_argv_stub argv)/argv"
     # shellcheck disable=SC2016 # intentionally literal; expanded by the inner sh, not here
-    run env DASH_FILE_ARGS_LIB="${LIB}" sh -c '
+    run env DASH_FILE_ARGS_LIB="${LIB}" ARGV_STUB="${_stub}" sh -c '
         . "$DASH_FILE_ARGS_LIB"
-        printf "%s\n" "$#"
-        for a do printf "[%s]\n" "$a"; done
+        exec "$ARGV_STUB" "$@"
     ' _ "$@"
 }
 
