@@ -25,9 +25,9 @@ setup() {
 
     cat > "${FAKE_BIN}/curl" <<'EOF'
 #!/bin/sh
-printf '%s\n' "$*" >> "$FAKE_CURL_ARGV_LOG"
+printf '%s\n' "$*" >> "$CURL_ARGV_LOG"
 case " $* " in
-    *" -K - "*) cat >> "$FAKE_CURL_CONFIG_LOG" ;;
+    *" -K - "*) cat >> "$CURL_CONFIG_LOG" ;;
 esac
 _out=""
 while [ $# -gt 0 ]; do
@@ -63,10 +63,10 @@ EOF
     export FAKE_CURL_OUTPUT_PATH="${BATS_TEST_TMPDIR}/curl-output-path"
     export FAKE_INSTALL_ARGS="${BATS_TEST_TMPDIR}/install-args"
     export FAKE_INSTALLED_CONTENT="${BATS_TEST_TMPDIR}/installed-content"
-    export FAKE_CURL_ARGV_LOG="${BATS_TEST_TMPDIR}/curl-argv.log"
-    export FAKE_CURL_CONFIG_LOG="${BATS_TEST_TMPDIR}/curl-config.log"
+    export CURL_ARGV_LOG="${BATS_TEST_TMPDIR}/curl-argv.log"
+    export CURL_CONFIG_LOG="${BATS_TEST_TMPDIR}/curl-config.log"
     : > "${FAKE_SUDO_LOG}"
-    : > "${FAKE_CURL_ARGV_LOG}"
+    : > "${CURL_ARGV_LOG}"
 }
 
 # run_release_install <asset template> [binary]
@@ -216,20 +216,17 @@ EOF
 
 # The first curl call: the latest-release lookup.
 release_lookup_args() {
-    head -n 1 "${FAKE_CURL_ARGV_LOG}"
+    head -n 1 "${CURL_ARGV_LOG}"
 }
 
 @test "release lookup sends GITHUB_TOKEN as a bearer header on stdin, never in curl's arguments or output" {
-    local _token=fake-github-token-for-acceptance-tests
-    export GITHUB_TOKEN="${_token}"
+    export GITHUB_TOKEN="${FAKE_GITHUB_TOKEN}"
 
     run_binary_install
 
     [ "${status}" -eq 0 ]
-    grep -Fxq "header = \"Authorization: Bearer ${_token}\"" "${FAKE_CURL_CONFIG_LOG}"
+    assert_token_sent_privately "${FAKE_GITHUB_TOKEN}"
     [ "$(release_lookup_args)" = "-sSf -K - https://api.github.com/repos/example/fake-release-tool/releases/latest" ]
-    [[ "$(cat "${FAKE_CURL_ARGV_LOG}")" != *"${_token}"* ]]
-    [[ "${output}" != *"${_token}"* ]]
 }
 
 @test "release lookup sends no Authorization header when neither token is set" {
@@ -237,5 +234,5 @@ release_lookup_args() {
 
     [ "${status}" -eq 0 ]
     [ "$(release_lookup_args)" = "-sSf https://api.github.com/repos/example/fake-release-tool/releases/latest" ]
-    [ ! -e "${FAKE_CURL_CONFIG_LOG}" ]
+    [ ! -e "${CURL_CONFIG_LOG}" ]
 }

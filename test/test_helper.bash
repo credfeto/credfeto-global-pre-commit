@@ -281,6 +281,25 @@ stub_tsqllint() {
     export DOTNET_TOOL_RUN_TSQLLINT=global
 }
 
+# Stand-in tokens for the release-lookup tests: never real credentials.
+# shellcheck disable=SC2034 # read by the suites via `load test_helper`
+FAKE_GITHUB_TOKEN=fake-github-token-for-acceptance-tests
+# shellcheck disable=SC2034 # read by the suites via `load test_helper`
+FAKE_GH_TOKEN=fake-gh-token-for-acceptance-tests
+
+# assert_token_sent_privately <token>
+# Succeeds when the suite's fake curl was sent the bearer header for <token> on
+# stdin and <token> is in neither curl's arguments nor the run's output. The
+# fake curl appends its arguments to $CURL_ARGV_LOG and any config it reads
+# from stdin (-K -) to $CURL_CONFIG_LOG.
+assert_token_sent_privately() {
+    grep -Fxq "header = \"Authorization: Bearer $1\"" "${CURL_CONFIG_LOG}" \
+        || fail_test "bearer header for $1 not sent: $(cat "${CURL_CONFIG_LOG}" 2>&1)"
+    [[ "$(cat "${CURL_ARGV_LOG}")" != *"$1"* ]] \
+        || fail_test "token on curl's command line: $(cat "${CURL_ARGV_LOG}")"
+    [[ "${output}" != *"$1"* ]] || fail_with_run_output "${status}" "${output}" "no token in output"
+}
+
 # write_fake_sudo <dir>
 # Writes a fake sudo to "<dir>/sudo" that never elevates. It appends each
 # call's arguments to $FAKE_SUDO_LOG when that is set, fails when the command

@@ -933,20 +933,6 @@ run_actionlint_strict() {
     [[ "$(calls)" != *"install -m"* ]] || fail_test "actionlint installed: $(calls)"
 }
 
-# A stand-in token: never a real credential.
-FAKE_GITHUB_TOKEN=fake-github-token-for-acceptance-tests
-FAKE_GH_TOKEN=fake-gh-token-for-acceptance-tests
-
-# Succeeds when the fake curl was sent the bearer header for <token> on stdin
-# and <token> is in neither curl's arguments nor the run's output.
-assert_token_sent_privately() {
-    grep -Fxq "header = \"Authorization: Bearer $1\"" "${CURL_CONFIG_LOG}" \
-        || fail_test "bearer header for $1 not sent: $(cat "${CURL_CONFIG_LOG}" 2>&1)"
-    [[ "$(cat "${CURL_ARGV_LOG}")" != *"$1"* ]] \
-        || fail_test "token on curl's command line: $(cat "${CURL_ARGV_LOG}")"
-    [[ "${output}" != *"$1"* ]] || fail_with_run_output "${status}" "${output}" "no token in output"
-}
-
 @test "install_shared_actionlint sends GITHUB_TOKEN as a bearer header on stdin, never in curl's arguments or output" {
     write_actionlint_fakes 1.7.12
 
