@@ -291,9 +291,13 @@ FAKE_GH_TOKEN=fake-gh-token-for-acceptance-tests
 # Writes a fake curl script to <path> whose body is read from stdin, preceded
 # by a shebang and a preamble that appends the call's arguments, as one line,
 # to $CURL_ARGV_LOG and, when they include -K -, the config curl reads from
-# stdin to $CURL_CONFIG_LOG. Both are read when the fake runs, so the caller
-# exports them. The caller makes <path> executable.
+# stdin to $CURL_CONFIG_LOG. It exports both, under $BATS_TEST_TMPDIR, and
+# empties the argument log; call it in the test's own shell, not a
+# subshell, so the exports reach the fake. The caller makes <path> executable.
 write_recording_fake_curl() {
+    export CURL_ARGV_LOG="${BATS_TEST_TMPDIR}/curl-argv.log"
+    export CURL_CONFIG_LOG="${BATS_TEST_TMPDIR}/curl-config.log"
+    : > "${CURL_ARGV_LOG}"
     {
         cat <<'EOF'
 #!/bin/sh

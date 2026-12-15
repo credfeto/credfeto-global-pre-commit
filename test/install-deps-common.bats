@@ -756,8 +756,8 @@ exec \"${_shared}/cscleanup\" \"\$@\""
 # Writes the fakes install_shared_actionlint needs: a recording sudo, a fake
 # curl that prints a GitHub latest-release response for v1.7.12 and writes a
 # stand-in tarball and its checksums file for -o downloads, failing for a URL
-# containing FAKE_CURL_FAIL, and that records its arguments in CURL_ARGV_LOG
-# and any config read from stdin (-K -) in CURL_CONFIG_LOG, a fake tar that
+# containing FAKE_CURL_FAIL, and that records its arguments and any config
+# read from stdin (-K -) as write_recording_fake_curl describes, a fake tar that
 # records its arguments and writes a stand-in actionlint, and a recording
 # install (see write_install_fake). A shared actionlint reporting <installed
 # version> is written unless it is empty. The real sha256sum checks the stand-in tarball, whose listed checksum
@@ -765,9 +765,6 @@ exec \"${_shared}/cscleanup\" \"\$@\""
 write_actionlint_fakes() {
     write_fake_sudo "${FAKE_BIN}"
     export FAKE_SUDO_LOG="${CALL_LOG}"
-    export CURL_ARGV_LOG="${BATS_TEST_TMPDIR}/curl-argv.log"
-    export CURL_CONFIG_LOG="${BATS_TEST_TMPDIR}/curl-config.log"
-    : > "${CURL_ARGV_LOG}"
     export SHARED_BIN_DIR_TEST_OVERRIDE="${BATS_TEST_TMPDIR}/usr/local/bin"
     mkdir -p "${SHARED_BIN_DIR_TEST_OVERRIDE}"
     write_recording_fake_curl "${FAKE_BIN}/curl" <<'EOF'

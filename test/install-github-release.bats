@@ -58,10 +58,7 @@ EOF
     export FAKE_CURL_OUTPUT_PATH="${BATS_TEST_TMPDIR}/curl-output-path"
     export FAKE_INSTALL_ARGS="${BATS_TEST_TMPDIR}/install-args"
     export FAKE_INSTALLED_CONTENT="${BATS_TEST_TMPDIR}/installed-content"
-    export CURL_ARGV_LOG="${BATS_TEST_TMPDIR}/curl-argv.log"
-    export CURL_CONFIG_LOG="${BATS_TEST_TMPDIR}/curl-config.log"
     : > "${FAKE_SUDO_LOG}"
-    : > "${CURL_ARGV_LOG}"
 }
 
 # run_release_install <asset template> [binary]
