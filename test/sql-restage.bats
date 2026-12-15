@@ -11,6 +11,13 @@
 
 load test_helper
 
+# Every test puts make_sqlfluff_shim's directory on the hook's PATH, so the
+# hook's tsqllint step runs the stub there. This export cannot live in
+# make_sqlfluff_shim, which tests call in a $(...) subshell.
+setup() {
+    export DOTNET_TOOL_RUN_TSQLLINT=global
+}
+
 # make_sqlfluff_shim [lock-index|fail-fix|no-change]
 # Creates the sqlfluff shim described above in $BATS_TEST_TMPDIR/shim, which
 # records each call's arguments in $BATS_TEST_TMPDIR/sqlfluff-calls, and
@@ -18,7 +25,9 @@ load test_helper
 # .git/index.lock once it has fixed the files, as another git process holding
 # the index would, so only the hook's re-stage of the fixes fails. With
 # fail-fix, sqlfluff fix fixes the files and then exits 1. With no-change,
-# sqlfluff fix leaves every file as it is.
+# sqlfluff fix leaves every file as it is. The directory also holds a tsqllint
+# stub that passes, which setup() makes the hook run, as stub_tsqllint in
+# test_helper.bash describes.
 make_sqlfluff_shim() {
     local _shim_dir="${BATS_TEST_TMPDIR}/shim"
     mkdir -p "${_shim_dir}"
@@ -50,6 +59,7 @@ EOF
         esac
     } > "${_shim_dir}/sqlfluff"
     chmod +x "${_shim_dir}/sqlfluff"
+    write_tool "${_shim_dir}" tsqllint
     printf '%s' "${_shim_dir}"
 }
 
@@ -126,7 +136,6 @@ assert_content() {
     printf 'SELECT 2;\n' > "${T}/query.sql"
     git -C "${T}" add -- query.sql
     _shim_dir="$(make_sqlfluff_shim)"
-    stub_tsqllint "${_shim_dir}"
 
     run_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${BATS_TEST_TMPDIR}/xdg-cache"
 
@@ -144,7 +153,6 @@ assert_content() {
     printf 'SELECT 3;\n' > "${T}/unstaged.sql"
     printf 'SELECT 4;\n' > "${T}/untracked.sql"
     _shim_dir="$(make_sqlfluff_shim)"
-    stub_tsqllint "${_shim_dir}"
 
     run_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${BATS_TEST_TMPDIR}/xdg-cache"
 
@@ -168,7 +176,6 @@ assert_content() {
     git -C "${T}" --literal-pathspecs add -- 'q[1].sql'
     printf 'SELECT 3;\n' > "${T}/q1.sql"
     _shim_dir="$(make_sqlfluff_shim)"
-    stub_tsqllint "${_shim_dir}"
 
     run_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${BATS_TEST_TMPDIR}/xdg-cache"
 
@@ -185,7 +192,6 @@ assert_content() {
     git -C "${T}" add -- part.sql
     printf 'SELECT 3;\n' > "${T}/part.sql"
     _shim_dir="$(make_sqlfluff_shim)"
-    stub_tsqllint "${_shim_dir}"
 
     run_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${BATS_TEST_TMPDIR}/xdg-cache"
 
@@ -204,7 +210,6 @@ assert_content() {
     local T _shim_dir
     T="$(make_sql_repo feature/sql-restage-all-files one.sql two.sql)"
     _shim_dir="$(make_sqlfluff_shim)"
-    stub_tsqllint "${_shim_dir}"
 
     run_isolated "${T}" "${_shim_dir}:${TEST_PATH}" sh "${HOOK}" --all-files
 
@@ -222,7 +227,6 @@ assert_content() {
     printf 'SELECT 2;\n' > "${T}/query.sql"
     git -C "${T}" add -- query.sql
     _shim_dir="$(make_sqlfluff_shim lock-index)"
-    stub_tsqllint "${_shim_dir}"
 
     run_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${BATS_TEST_TMPDIR}/xdg-cache"
 
@@ -235,7 +239,6 @@ assert_content() {
     local T _shim_dir
     T="$(make_sql_repo feature/sql-restage-all-files-add-fails one.sql)"
     _shim_dir="$(make_sqlfluff_shim lock-index)"
-    stub_tsqllint "${_shim_dir}"
 
     run_isolated "${T}" "${_shim_dir}:${TEST_PATH}" sh "${HOOK}" --all-files
 
@@ -251,7 +254,6 @@ assert_content() {
     local T _shim_dir _stub_dir
     T="$(make_sql_repo feature/sql-restage-all-files-diff-fails one.sql)"
     _shim_dir="$(make_sqlfluff_shim)"
-    stub_tsqllint "${_shim_dir}"
     _stub_dir="$(make_failing_stub git 128 'diff --name-only -z')"
 
     run_isolated "${T}" "${_stub_dir}:${_shim_dir}:${TEST_PATH}" sh "${HOOK}" --all-files
@@ -268,7 +270,6 @@ assert_content() {
     local T _shim_dir _stub_dir
     T="$(make_sql_repo feature/sql-restage-all-files-grep-fails one.sql)"
     _shim_dir="$(make_sqlfluff_shim)"
-    stub_tsqllint "${_shim_dir}"
     _stub_dir="$(make_failing_stub grep 2 '-zE \.sql$')"
 
     run_isolated "${T}" "${_stub_dir}:${_shim_dir}:${TEST_PATH}" sh "${HOOK}" --all-files
@@ -283,7 +284,6 @@ assert_content() {
     local T _shim_dir
     T="$(make_sql_repo feature/sql-restage-all-files-no-change one.sql)"
     _shim_dir="$(make_sqlfluff_shim no-change)"
-    stub_tsqllint "${_shim_dir}"
 
     run_isolated "${T}" "${_shim_dir}:${TEST_PATH}" sh "${HOOK}" --all-files
 
@@ -297,7 +297,6 @@ assert_content() {
     local T _shim_dir
     T="$(make_sql_repo feature/sql-restage-all-files-fix-fails one.sql)"
     _shim_dir="$(make_sqlfluff_shim fail-fix)"
-    stub_tsqllint "${_shim_dir}"
 
     run_isolated "${T}" "${_shim_dir}:${TEST_PATH}" sh "${HOOK}" --all-files
 
@@ -314,7 +313,6 @@ assert_content() {
     printf 'SELECT 2;\n' > "${T}/query.sql"
     git -C "${T}" add -- query.sql
     _shim_dir="$(make_sqlfluff_shim fail-fix)"
-    stub_tsqllint "${_shim_dir}"
 
     run_hook_env "${T}" "${_shim_dir}:${TEST_PATH}" "${BATS_TEST_TMPDIR}/xdg-cache"
 
@@ -333,7 +331,6 @@ assert_content() {
     printf 'SELECT 2;\n' > "${T}/query.sql"
     git -C "${T}" add -- query.sql
     _shim_dir="$(make_sqlfluff_shim)"
-    stub_tsqllint "${_shim_dir}"
     _stub_dir="$(make_failing_stub git 128 'diff --cached --diff-filter=d --name-only -z')"
 
     run_hook_env "${T}" "${_stub_dir}:${_shim_dir}:${TEST_PATH}" "${BATS_TEST_TMPDIR}/xdg-cache"
@@ -352,7 +349,6 @@ assert_content() {
     printf 'SELECT 2;\n' > "${T}/query.sql"
     git -C "${T}" add -- query.sql
     _shim_dir="$(make_sqlfluff_shim)"
-    stub_tsqllint "${_shim_dir}"
     _stub_dir="$(make_failing_stub git 128 '--literal-pathspecs diff --name-only -z -- query.sql')"
 
     run_hook_env "${T}" "${_stub_dir}:${_shim_dir}:${TEST_PATH}" "${BATS_TEST_TMPDIR}/xdg-cache"
