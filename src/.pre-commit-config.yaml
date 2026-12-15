@@ -30,6 +30,8 @@ fail_fast: false
 
 repos:
   - repo: local
+    # Sort order: execution order (pre-commit runs the hooks top to bottom),
+    # grouped by validator section
     hooks:
       # ── pre-commit-hooks (pip install pre-commit-hooks) ────────────────────
       # General quality + JSON/XML/YAML/TOML syntax. Each hook below maps to
