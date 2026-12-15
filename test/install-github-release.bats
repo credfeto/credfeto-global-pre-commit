@@ -46,7 +46,7 @@ EOF
 printf '%s\n' "$*" > "$FAKE_INSTALL_ARGS"
 cat "$3" > "$FAKE_INSTALLED_CONTENT"
 EOF
-    chmod +x "${FAKE_BIN}/curl" "${FAKE_BIN}/install"
+    chmod +x "${FAKE_BIN}/install"
 
     RELEASE_TMPDIR="${BATS_TEST_TMPDIR}/tmp"
     mkdir -p "${RELEASE_TMPDIR}"

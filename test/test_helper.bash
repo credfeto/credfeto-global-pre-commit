@@ -297,7 +297,8 @@ FAKE_GH_TOKEN=fake-gh-token-for-acceptance-tests
 # to $CURL_ARGV_LOG and, when they include -K -, the config curl reads from
 # stdin to $CURL_CONFIG_LOG. It exports both, under $BATS_TEST_TMPDIR, and
 # empties the argument log; call it in the test's own shell, not a
-# subshell, so the exports reach the fake. The caller makes <path> executable.
+# subshell, so the exports reach the fake. <path> is made readable and
+# executable by every user with the host chmod, as write_tool does.
 write_recording_fake_curl() {
     export CURL_ARGV_LOG="${BATS_TEST_TMPDIR}/curl-argv.log"
     export CURL_CONFIG_LOG="${BATS_TEST_TMPDIR}/curl-config.log"
@@ -312,6 +313,7 @@ esac
 EOF
         cat
     } > "$1"
+    "$(type -P chmod)" 0755 "$1"
 }
 
 # assert_token_sent_privately <token> <url>

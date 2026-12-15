@@ -799,7 +799,7 @@ EOF
 printf 'tar %s root=%s\n' "$*" "${FAKE_SUDO_AS_ROOT:-}" >> "$CALL_LOG"
 printf '#!/bin/sh\necho 1.7.12\n' > "$4/$5"
 EOF
-    "$(type -P chmod)" +x "${FAKE_BIN}/curl" "${FAKE_BIN}/tar"
+    "$(type -P chmod)" +x "${FAKE_BIN}/tar"
     write_install_fake
     if [ -n "$1" ]; then
         write_tool "${SHARED_BIN_DIR_TEST_OVERRIDE}" actionlint "echo $1"
