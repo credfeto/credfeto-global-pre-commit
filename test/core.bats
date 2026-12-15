@@ -849,13 +849,7 @@ assert_linter_config_rejected() {
 }
 
 @test "staging zizmor.yml in non-hooks repo is rejected" {
-    local T
-    T="$(make_repo feature/zizmor-yml-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf 'rules: {}\n' > "${T}/zizmor.yml"
-    git -C "${T}" add .pre-commit-config.yaml zizmor.yml
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_rejected zizmor.yml
 }
 
 @test "staging .github/zizmor.yml in non-hooks repo is rejected" {
@@ -882,13 +876,7 @@ assert_linter_config_rejected() {
 }
 
 @test "staging zizmor.yaml in non-hooks repo is rejected" {
-    local T
-    T="$(make_repo feature/zizmor-yaml-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf 'rules: {}\n' > "${T}/zizmor.yaml"
-    git -C "${T}" add .pre-commit-config.yaml zizmor.yaml
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_rejected zizmor.yaml
 }
 
 @test "staging .github/zizmor.yaml in non-hooks repo is rejected" {
@@ -961,13 +949,7 @@ assert_linter_config_rejected() {
 }
 
 @test "staging trivy.yaml in non-hooks repo is rejected" {
-    local T
-    T="$(make_repo feature/trivy-yaml-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf 'severity:\n  - HIGH\n' > "${T}/trivy.yaml"
-    git -C "${T}" add .pre-commit-config.yaml trivy.yaml
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_rejected trivy.yaml
 }
 
 @test "adding a workflow named trivy.yaml in a non-template repo is allowed" {
