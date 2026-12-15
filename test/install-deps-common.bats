@@ -1046,7 +1046,7 @@ run_actionlint_strict() {
 @test "install_shared_actionlint fails without retrying when the lookup fails and no token is set" {
     write_actionlint_fakes ""
 
-    FAKE_CURL_FAIL=api.github.com FAKE_CURL_AUTH_STATUS=401 ARCH_GO=amd64 \
+    FAKE_CURL_FAIL=api.github.com ARCH_GO=amd64 \
         run_helper install_shared_actionlint
 
     [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
