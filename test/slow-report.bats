@@ -520,6 +520,30 @@ run_buildtest() {
     printf '%s\n' "${output}" | grep -qxE 'buildtest timings: restore=[0-9]+s format=[0-9]+s cleanup=[0-9]+s build=[0-9]+s test=[0-9]+s pack=[0-9]+s total=[0-9]+s'
 }
 
+@test "buildtest packs a packable project whose .csproj extension is mixed case" {
+    local T
+    T="$(setup_dotnet_repo packable)"
+    mv "${T}/src/Foo.csproj" "${T}/src/Foo.CsProj"
+
+    run_buildtest "${T}"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    grep -q '^pack \./Foo\.CsProj ' "${BATS_TEST_TMPDIR}/dotnet.log"
+}
+
+@test "buildtest publishes a publishable project whose .csproj extension is mixed case" {
+    local T
+    T="$(setup_dotnet_repo)"
+    rm "${T}/src/Foo.csproj"
+    printf '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><IsPublishable>true</IsPublishable></PropertyGroup></Project>\n' \
+        > "${T}/src/Foo.CsProj"
+
+    run_buildtest "${T}"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    grep -q '^publish \./Foo\.CsProj .* --framework net10\.0 ' "${BATS_TEST_TMPDIR}/dotnet.log"
+}
+
 @test "buildtest without a solution prints a timings line with only cscleanup" {
     local T
     T="$(setup_dotnet_repo)"
