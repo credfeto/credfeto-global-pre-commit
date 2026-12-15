@@ -1001,6 +1001,7 @@ assert_linter_config_rejected() {
 @test "staging .tflint.json in non-hooks repo is rejected" {
     assert_linter_config_rejected .tflint.json
 }
+
 # ── clean commit ──────────────────────────────────────────────────────────────
 
 @test "clean commit on feature branch passes" {
