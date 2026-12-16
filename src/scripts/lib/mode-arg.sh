@@ -17,7 +17,7 @@ parse_all_files_mode_arg() {
     MODE=commit
     case "${1:-}" in
         "") ;;
-        --all-files) MODE=all-files ;;
+        --all-files) MODE="all-files" ;;
         *) die "unknown argument: $1 (supported: --all-files)" ;;
     esac
 }
