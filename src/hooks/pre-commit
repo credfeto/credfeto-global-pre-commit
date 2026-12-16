@@ -642,6 +642,10 @@ timed_step clean-package-lock-registry sh "$SCRIPTS_DIR/clean-package-lock-regis
 # once pre-commit has passed (a failing run shows the block itself).
 # pre-commit runs with --verbose for each hook's duration, and
 # run_precommit_timed filters the output back to what a run without it shows.
+# When the config has a bats hook, every other hook runs first with bats in
+# SKIP, and bats runs in a second pass only once they pass, so a cheap check
+# (file mode, shebang, whitespace) fails in seconds rather than after the
+# slowest hook. Both passes' hook timings go into the one pre-commit timing.
 if [ "$HAS_PRECOMMIT" -eq 1 ]; then
     REPO_DIR="$(cd "$(dirname "$0")/.." && pwd)"
     RUN_BATS_REPORT_FILE="$(git rev-parse --absolute-git-dir)/run-bats-slowest-tests"
@@ -657,14 +661,36 @@ if [ "$HAS_PRECOMMIT" -eq 1 ]; then
         PRECOMMIT_CONFIG="$REPO_DIR/.pre-commit-config.yaml"
         PRECOMMIT_FAILURE="pre-commit (global linters)"
     fi
+    PRECOMMIT_BATS_LOG="$PRECOMMIT_LOG.bats"
     PRECOMMIT_STARTED=$(date +%s)
-    # shellcheck disable=SC2086  # MODE_ARG is a single flag or empty; word-splitting is intentional.
-    if ! run_precommit_timed "$PRECOMMIT_LOG" --config "$PRECOMMIT_CONFIG" $MODE_ARG; then
-        rm -f "$PRECOMMIT_LOG"
+    PRECOMMIT_STATUS=0
+    if grep -qE '^[[:space:]]*-[[:space:]]+id:[[:space:]]*bats[[:space:]]*$' "$PRECOMMIT_CONFIG"; then
+        # The subshell keeps the extra bats entry out of the second pass's SKIP.
+        # shellcheck disable=SC2086  # MODE_ARG is a single flag or empty; word-splitting is intentional.
+        (
+            SKIP="${SKIP:+$SKIP,}bats"
+            export SKIP
+            run_precommit_timed "$PRECOMMIT_LOG" --config "$PRECOMMIT_CONFIG" $MODE_ARG
+        ) || PRECOMMIT_STATUS=$?
+        if [ "$PRECOMMIT_STATUS" -eq 0 ]; then
+            info "Running bats tests (second pass)..."
+            # shellcheck disable=SC2086  # MODE_ARG is a single flag or empty; word-splitting is intentional.
+            run_precommit_timed "$PRECOMMIT_BATS_LOG" --config "$PRECOMMIT_CONFIG" $MODE_ARG bats \
+                || PRECOMMIT_STATUS=$?
+            # precommit_hook_timings adds a repeated hook id's runs together,
+            # so the first pass's skipped bats takes the second pass's time.
+            cat "$PRECOMMIT_BATS_LOG" >> "$PRECOMMIT_LOG"
+        fi
+    else
+        # shellcheck disable=SC2086  # MODE_ARG is a single flag or empty; word-splitting is intentional.
+        run_precommit_timed "$PRECOMMIT_LOG" --config "$PRECOMMIT_CONFIG" $MODE_ARG || PRECOMMIT_STATUS=$?
+    fi
+    if [ "$PRECOMMIT_STATUS" -ne 0 ]; then
+        rm -f "$PRECOMMIT_LOG" "$PRECOMMIT_BATS_LOG"
         die "$PRECOMMIT_FAILURE"
     fi
     timings_record_with_parts pre-commit "$PRECOMMIT_STARTED" "$(precommit_hook_timings "$PRECOMMIT_LOG")"
-    rm -f "$PRECOMMIT_LOG"
+    rm -f "$PRECOMMIT_LOG" "$PRECOMMIT_BATS_LOG"
     if [ -s "$RUN_BATS_REPORT_FILE" ]; then
         cat "$RUN_BATS_REPORT_FILE"
     fi
