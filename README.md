@@ -289,8 +289,8 @@ of wrappers to check.
 
 | Trigger | Check | Command |
 | --- | --- | --- |
-| `pre-commit` on PATH, repo has `.pre-commit-config.yaml` | Run project pre-commit hooks | `pre-commit run` |
-| `pre-commit` on PATH, no project config | Run global linters (`.pre-commit-config.yaml`) | `pre-commit run --config <global>` |
+| `pre-commit` on PATH, repo has `.pre-commit-config.yaml` | Run project pre-commit hooks (a `bats` hook runs last, in its own second pass, see [Bats test selection](#bats-test-selection-run-bats)) | `pre-commit run` |
+| `pre-commit` on PATH, no project config | Run global linters (`.pre-commit-config.yaml`; its `bats` hook runs last, in its own second pass) | `pre-commit run --config <global>` |
 | `*.cs / *.csproj / *.sln / *.slnx / *.props / *.targets / *.globalconfig / *.ruleset` | Benchmark project naming: a project whose `.cs` files use BenchmarkDotNet (`using BenchmarkDotNet…` or `[Benchmark]`, even when the package only comes in transitively) must be named `<Name>.Benchmark.Tests` and use that namespace, the only benchmark name `buildtest` keeps out of its main test run | `scripts/check-benchmark-project-names` |
 | `*.cs / *.csproj / *.sln / *.slnx / *.props / *.targets` + `dotnet` on PATH | One solution restore, then `dotnet format --no-restore` on the staged `.cs` files and `cscleanup` (`Credfeto.DotNet.Repo.Formatter`) on the staged `.cs`/`.csproj` files (every tracked one in `--all-files` mode), re-staging what they change, then a full .NET build + test (integration tests and all benchmark test projects always excluded from the main run via a static filter; only the benchmark projects staged changes could affect are then run individually and sequentially, see `scripts/benchmark-test-affected`; that benchmark step is skipped for an AI agent's commit (`CLAUDECODE=1`), leaving the benchmarks to CI, and on a pre-release .NET SDK), reporting the slowest tests and build parts and each step's time (see [Slow tests and slow build parts](#slow-tests-and-slow-build-parts)) | `scripts/buildtest` |
 | `*.ts / *.tsx / *.js / *.jsx` + `package.json` + `npm` on PATH | NPM tests | `npm run test:noe2e` (falls back to `npm test`) |
@@ -396,6 +396,17 @@ the loop that calls them).
 The bats hook has no file filter: pre-commit passes it every staged text file
 and `run-bats` decides what to run. Running "the whole suite" below means
 `bats --recursive test/`.
+
+Because the bats hook is the slowest, the pre-commit hook runs it last. When
+the pre-commit config in use (the project's own or the global one) has a hook
+with `id: bats`, it first runs every other hook with `bats` added to `SKIP`
+(keeping any hooks `SKIP` already names), and only if they all pass prints
+`Running bats tests (second pass)...` and runs `pre-commit run bats`. A cheap
+check such as a missing shebang, a wrong file mode or trailing whitespace
+therefore fails the commit in seconds, before any bats test runs. The
+`pre-commit` part of the [Pre-commit timings](#pre-commit-timings) trailer
+still lists every hook once, with `bats` timed from the second pass. A config
+without a bats hook runs in a single pass as before.
 
 `run-bats` first exits 0 without running anything when `test/` (searched
 recursively) holds no `*.bats` file, whatever its arguments. In a repository

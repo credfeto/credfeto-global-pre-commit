@@ -460,6 +460,100 @@ trailer_of() {
     [ ! -e "${T}/.git/precommit-timings" ]
     # pre-commit's own display is unchanged by --verbose.
     [[ "${output}" != *"- duration:"* ]]
+    # A config with no bats hook runs in one pass.
+    [[ "${output}" != *"second pass"* ]]
+}
+
+# make_bats_split_repo <other hook entry>
+# Creates a repo whose project pre-commit config lists a bats hook first and
+# then an `other` hook running <other hook entry>, with a staged file, and
+# prints its path. Each hook that runs appends its id to
+# BATS_TEST_TMPDIR/ran, so the file shows which hooks ran and in what order.
+make_bats_split_repo() {
+    local _t _ran="${BATS_TEST_TMPDIR}/ran"
+    _t="$(make_repo)"
+    # shellcheck disable=SC2016 # intentionally literal, expanded by the recording script
+    printf '#!/bin/sh\nprintf "%%s\\n" "$1" >> "%s"\n' "${_ran}" > "${BATS_TEST_TMPDIR}/record"
+    chmod +x "${BATS_TEST_TMPDIR}/record"
+    printf 'repos:
+  - repo: local
+    hooks:
+      - id: bats
+        name: run bats tests
+        entry: %s bats
+        language: system
+        pass_filenames: false
+      - id: other
+        name: other
+        entry: "%s"
+        language: system
+        pass_filenames: false
+' "${BATS_TEST_TMPDIR}/record" "$1" > "${_t}/.pre-commit-config.yaml"
+    printf 'hello\n' > "${_t}/file.txt"
+    git -C "${_t}" add .pre-commit-config.yaml file.txt
+    printf '%s' "${_t}"
+}
+
+@test "a config with a bats hook runs every other hook first and bats in a second pass, timing both" {
+    require_tools pre-commit
+    local T
+    T="$(make_bats_split_repo "${BATS_TEST_TMPDIR}/record other")"
+
+    commit_in "${T}" -m "Add file"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [ "$(cat "${BATS_TEST_TMPDIR}/ran")" = "$(printf 'other\nbats')" ] \
+        || fail_test "unexpected hook order: $(cat "${BATS_TEST_TMPDIR}/ran")"
+    [[ "${output}" == *"Running bats tests (second pass)..."* ]]
+    local _value
+    _value="$(trailer_of "${T}" | sed '/^$/d')"
+    [[ "${_value}" =~ \ pre-commit=[0-9]+s\(bats=[0-9.]+s,other=[0-9.]+s\)\  ]] \
+        || fail_test "unexpected trailer: ${_value}"
+    [ ! -e "${T}/.git/precommit-timings-run.log" ]
+    [ ! -e "${T}/.git/precommit-timings-run.log.bats" ]
+}
+
+@test "a failing hook blocks the commit before the bats hook runs" {
+    require_tools pre-commit
+    local T
+    T="$(make_bats_split_repo false)"
+
+    commit_in "${T}" -m "Add file"
+
+    [ "${status}" -ne 0 ] || fail_with_run_output "${status}" "${output}" "non-zero"
+    [[ "${output}" =~ other\.+Failed ]] || fail_test "other hook did not fail: ${output}"
+    [ ! -e "${BATS_TEST_TMPDIR}/ran" ] || fail_test "bats ran: $(cat "${BATS_TEST_TMPDIR}/ran")"
+    [[ "${output}" != *"second pass"* ]]
+    [ ! -e "${T}/.git/precommit-timings-run.log" ]
+}
+
+@test "the first pass keeps the hooks already in SKIP skipped as well as bats" {
+    require_tools pre-commit
+    local T
+    T="$(make_bats_split_repo false)"
+
+    run_isolated "${T}" "${TEST_PATH}" SKIP=other git commit --quiet -m "Add file"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [ "$(cat "${BATS_TEST_TMPDIR}/ran")" = "bats" ] \
+        || fail_test "unexpected hooks ran: $(cat "${BATS_TEST_TMPDIR}/ran")"
+}
+
+@test "a failing bats hook in the second pass blocks the commit" {
+    require_tools pre-commit
+    local T
+    T="$(make_bats_split_repo "${BATS_TEST_TMPDIR}/record other")"
+    sed -i 's|entry: .*/record bats|entry: "false"|' "${T}/.pre-commit-config.yaml"
+    git -C "${T}" add .pre-commit-config.yaml
+
+    commit_in "${T}" -m "Add file"
+
+    [ "${status}" -ne 0 ] || fail_with_run_output "${status}" "${output}" "non-zero"
+    [ "$(cat "${BATS_TEST_TMPDIR}/ran")" = "other" ]
+    [[ "${output}" == *"Running bats tests (second pass)..."* ]]
+    [ ! -e "${T}/.git/precommit-timings-run.log.bats" ]
+    run git -C "${T}" rev-parse --verify --quiet HEAD
+    [ "${status}" -ne 0 ]
 }
 
 @test "amending a commit through the hooks replaces its trailer" {
