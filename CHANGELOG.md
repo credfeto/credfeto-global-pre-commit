@@ -199,6 +199,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Hook-locale tests ignore an inherited PYTHONUTF8 (#375)
 - Install GitHub release lookups use GITHUB_TOKEN or GH_TOKEN, retrying unauthenticated on 401 (#376)
 - Pre-commit hook protects .yml/.yaml/.json/.toml and extensionless spellings of linter configs (#387)
+- run-bats: naming-file search no longer fails silently when submodule.recurse is set (#328)
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
