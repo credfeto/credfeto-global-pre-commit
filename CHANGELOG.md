@@ -93,6 +93,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - zizmor is installed for all users via pipx in install-deps-arch/-debian and checked by check-setup
 - Protect zizmor.yml and zizmor.yaml from add, change or delete at their config locations (#378)
 - Protect .github/actionlint.yaml from add, change or delete (#380)
+- Reject file extensions that are not lower case and match extensions case-sensitively - #393
 
 ### Fixed
 - Hooks get a UTF-8 locale when the caller sets LC_ALL=C, so ansible-lint no longer fails (#361)
