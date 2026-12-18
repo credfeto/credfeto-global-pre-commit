@@ -485,6 +485,57 @@ write_sourcing_script() {
     assert_ran_only "${status}" "${output}" marker-util
 }
 
+@test "run-bats with submodule.recurse set still adds the tests of a script naming a changed script" {
+    git -C "${T}" config submodule.recurse true
+    write_script "${T}" src/scripts/delta 'sh ./alpha-tool.sh'
+    run_affected "${T}" src/scripts/alpha-tool.sh
+    assert_ran_only "${status}" "${output}" marker-alpha marker-delta
+}
+
+@test "run-bats with submodule.recurse set still maps a test helper to the .bats files that load it" {
+    git -C "${T}" config submodule.recurse true
+    write_helper "${T}" test/shared_helper.bash
+    add_load "${T}" beta.bats 'load shared_helper'
+    run_affected "${T}" test/shared_helper.bash
+    assert_ran_only "${status}" "${output}" marker-beta
+}
+
+# make_failing_git_grep
+# Prints a directory holding a `git` that fails every `git grep` with status
+# 128, as git does when it refuses one, and runs the real git otherwise.
+make_failing_git_grep() {
+    local _bin="${BATS_TEST_TMPDIR}/failing-git-grep" _git
+    _git="$(command -v git)"
+    mkdir -p "${_bin}"
+    # shellcheck disable=SC2016 # literal script text, written to the fixture unexpanded
+    printf '#!/bin/sh\nfor arg in "$@"; do\n    [ "$arg" = grep ] && { echo "fatal: grep refused" >&2; exit 128; }\ndone\nexec "%s" "$@"\n' \
+        "${_git}" > "${_bin}/git"
+    chmod +x "${_bin}/git"
+    printf '%s' "${_bin}"
+}
+
+@test "run-bats runs the full suite and warns when the search for naming files fails" {
+    local _bin
+    _bin="$(make_failing_git_grep)"
+    run_isolated "${T}" "${_bin}:${TEST_PATH}" "${REPO_DIR}/src/scripts/run-bats" src/scripts/alpha-tool.sh
+    assert_ran_full_suite "${status}" "${output}"
+    [[ "${output}" == *"run-bats: git grep failed (exit 128), running the whole suite"* ]] ||
+        fail_with_run_output "${status}" "${output}" "0 with the git grep warning"
+    [[ "${output}" == *"fatal: grep refused"* ]] ||
+        fail_with_run_output "${status}" "${output}" "0 with git's own error visible"
+}
+
+@test "run-bats runs the full suite and warns when the search for a test helper's loaders fails" {
+    local _bin
+    _bin="$(make_failing_git_grep)"
+    write_helper "${T}" test/shared_helper.bash
+    add_load "${T}" beta.bats 'load shared_helper'
+    run_isolated "${T}" "${_bin}:${TEST_PATH}" "${REPO_DIR}/src/scripts/run-bats" test/shared_helper.bash
+    assert_ran_full_suite "${status}" "${output}"
+    [[ "${output}" == *"run-bats: git grep failed (exit 128), running the whole suite"* ]] ||
+        fail_with_run_output "${status}" "${output}" "0 with the git grep warning"
+}
+
 # commit_fixture_and_stage_removal <repo> <path>...
 # Commits the whole fixture, then stages the removal of each <path>, as a
 # commit deleting those files would before pre-commit runs.

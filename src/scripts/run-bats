@@ -241,11 +241,27 @@ _bats_ere_escape() {
 }
 
 # Prints, NUL-terminated and repo-root-relative, every tracked or untracked
+# (not ignored) text file in the repository matching the git grep arguments
+# $@ (-e patterns, then any pathspec). submodule.recurse=true in the user's
+# config makes git refuse --untracked, so recursion is turned off: only this
+# repository's own files are searched anyway. Fails, with a warning on
+# stderr, when git does (status 1 only means nothing matched), so the caller
+# runs the whole suite rather than a silently narrower one.
+_bats_git_grep() {
+    local rc=0
+    git -C "$REPO_ROOT" -c submodule.recurse=false grep --untracked -I -l -z -E "$@" || rc=$?
+    [ "$rc" -le 1 ] && return 0
+    printf 'run-bats: git grep failed (exit %s), running the whole suite\n' "$rc" >&2
+    return 1
+}
+
+# Prints, NUL-terminated and repo-root-relative, every tracked or untracked
 # (not ignored) file in the repository that names one of the basenames $@: a
 # script that runs or sources it, or a config that invokes it. A basename
 # must stand alone (preceded by a start of line, space, `/`, `=` or quote,
 # and followed by an end of line, space, quote, `;` or `)`), so `x.sh` does
 # not match `lib/xx.sh`. One git grep searches for every basename at once.
+# Fails when the search does (_bats_git_grep).
 _bats_naming_files() {
     local pattern
     local -a escaped=() args=()
@@ -253,7 +269,7 @@ _bats_naming_files() {
     for pattern in "${escaped[@]}"; do
         args+=(-e '(^|[[:space:]/="'\''])'"$pattern"'([[:space:]";'\'')]|$)')
     done
-    git -C "$REPO_ROOT" grep --untracked -I -l -z -E "${args[@]}" 2>/dev/null
+    _bats_git_grep "${args[@]}"
 }
 
 # Sets _bats_rel to the path $1 relative to REPO_ROOT; one outside the
@@ -289,7 +305,8 @@ _bats_repo_relative() {
 # basename with or without .bash and any other file by its whole basename;
 # a longer name ending in it does not match. One git grep per level of
 # helpers searches for every name at once. Returns 1, naming the file on
-# stderr, when no .bats file loads it, so the whole suite must run.
+# stderr, when no .bats file loads it or a search fails, so the whole suite
+# must run.
 _bats_map_helper() {
     local name file found=0
     local -a names=("${1##*/}") stems=() escaped=() args=()
@@ -319,7 +336,8 @@ _bats_map_helper() {
                     ;;
                 *) names+=("${file##*/}") ;;
             esac
-        done < <(git -C "$REPO_ROOT" grep --untracked -I -l -z -E "${args[@]}" -- 'test/*.bats' 'test/*.bash' 2>/dev/null)
+        done < <(_bats_git_grep "${args[@]}" -- 'test/*.bats' 'test/*.bash')
+        wait "$!" || return 1
     done
     [ "$found" = 1 ] && return 0
     printf 'run-bats: no .bats file loads %s, running the whole suite\n' "$1" >&2
@@ -405,8 +423,8 @@ _bats_map_naming_files() {
 # their own tests (_bats_map_direct), plus, one level up, the own tests of
 # every qualifying file that names one of them (_bats_naming_files,
 # _bats_map_naming_files), since those run or source it. Returns 1 when a
-# passed file cannot be narrowed down, so the whole suite must run; a naming
-# file never makes it run.
+# passed file cannot be narrowed down or the naming-file search fails, so the
+# whole suite must run; a naming file never makes it run.
 _bats_map_files() {
     local file namer
     local -a rels=() bases=() namers=()
@@ -430,6 +448,7 @@ _bats_map_files() {
             mapped["$namer"]=1
             namers+=("$namer")
         done < <(_bats_naming_files "${bases[@]}")
+        wait "$!" || return 1
     fi
     _bats_map_direct "${rels[@]}" || return 1
     _bats_map_naming_files "${namers[@]}"
