@@ -1,7 +1,7 @@
 #! /bin/sh
 # Shared helper sourced by check-changelog, buildtest, run-bats,
-# clean-package-lock-registry and check-ascii-filenames (and by
-# hooks/pre-commit itself). Not intended
+# clean-package-lock-registry, check-ascii-filenames and
+# check-lowercase-extensions (and by hooks/pre-commit itself). Not intended
 # to be run directly. Depends on the caller already defining die().
 #
 # Implements the shared `[--all-files]` convention: a script that derives its

@@ -1,0 +1,71 @@
+#!/bin/sh
+# Fails if any staged (or, with --all-files, tracked) file has an extension
+# holding an upper-case ASCII letter. File extensions must be lower case, so
+# the other scripts and hooks can match them case-sensitively.
+#
+# Usage: check-lowercase-extensions [--all-files]
+#
+# The extension is the text after the last "." of the file's base name, once
+# any leading dots are stripped: only that segment is checked, so
+# "appsettings.Development.json" passes, and a name with no further dot
+# ("Makefile", ".Rprofile") has no extension and passes.
+#
+# Staged deletions are not checked: removing a badly named file is the fix.
+
+die() {
+    printf '\n\033[31m\342\234\227\033[0m %s\n' "$*" >&2
+    exit 1
+}
+
+# Extensions that legitimately hold upper-case letters, matched exactly
+# (case-sensitively), separated by spaces. Add one only when a repository
+# needs it, with a comment naming the convention that requires it.
+# Sort order: alphabetical, ascending, case-insensitive
+ALLOWED_EXTENSIONS=""
+
+# In the C locale [A-Z] is exactly the 26 upper-case ASCII letters.
+LC_ALL=C
+export LC_ALL
+
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+# shellcheck source=src/scripts/lib/mode-arg.sh
+. "$SCRIPT_DIR/lib/mode-arg.sh"
+parse_all_files_mode_arg "$1"
+
+# git_target_files reads git's list NUL-separated, so each name is the real
+# one rather than git's C-quoted form. A name containing a newline is checked
+# as two lines; such names are not supported.
+TARGET_FILE=$(mktemp "${TMPDIR:-/tmp}/check-lowercase-extensions.XXXXXXXXXX") || die "mktemp failed"
+trap 'rm -f "$TARGET_FILE"' EXIT
+
+git_target_files '' > "$TARGET_FILE" || die "cannot list files"
+
+OFFENDERS=$(awk -v allowed="$ALLOWED_EXTENSIONS" '
+    BEGIN {
+        count = split(allowed, entries, " ")
+        for (i = 1; i <= count; i++) {
+            is_allowed[entries[i]] = 1
+        }
+    }
+    {
+        name = $0
+        sub(/.*\//, "", name)
+        sub(/^\.+/, "", name)
+        dot = match(name, /\.[^.]*$/)
+        if (dot == 0) {
+            next
+        }
+        extension = substr(name, dot + 1)
+        if (extension ~ /[A-Z]/ && !(extension in is_allowed)) {
+            print
+        }
+    }
+' "$TARGET_FILE") || die "awk failed"
+
+if [ -z "$OFFENDERS" ]; then
+    exit 0
+fi
+
+printf '\n\033[31m\342\234\227\033[0m %s\n' "File extensions must be lower case; rename these files:" >&2
+printf '%s\n' "$OFFENDERS" | sed 's/^/  /' | sort -u >&2
+exit 1

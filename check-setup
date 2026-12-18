@@ -219,6 +219,8 @@ echo ""
 echo "Always-on (shell):"
 tick  "No merge commits"           ""
 tick  "No ignored files tracked"   ""
+tick  "ASCII-only file names"      ""
+tick  "Lower-case file extensions" ""
 
 echo ""
 echo "Always-on (pre-commit native hooks):"

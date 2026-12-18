@@ -93,6 +93,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - zizmor is installed for all users via pipx in install-deps-arch/-debian and checked by check-setup
 - Protect zizmor.yml and zizmor.yaml from add, change or delete at their config locations (#378)
 - Protect .github/actionlint.yaml from add, change or delete (#380)
+- Pre-commit rejects files whose extension is not lower case, in staged and all-files runs (#393)
 
 ### Fixed
 - Hooks get a UTF-8 locale when the caller sets LC_ALL=C, so ansible-lint no longer fails (#361)
@@ -247,6 +248,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - README Scripts table documents the missing scripts and the scripts/lib helpers (#379)
 - run-bats: report slowest bats files and selection size; speed up commit-time bats runs (#360)
 - pre-commit hook runs the bats hook last, in a second pass after every other hook passes (#360)
+- Build, test, dacpac and slow-report scripts match file extensions in lower case only (#393)
 
 ### Deprecated
 ### Removed

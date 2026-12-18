@@ -79,6 +79,26 @@ SCRIPT="${REPO_DIR}/src/scripts/dacpac-only-solution"
     [ "${status}" -eq 1 ]
 }
 
+@test "a project file with an upper-case extension is not a project" {
+    local T="${BATS_TEST_TMPDIR}/solution"
+    mkdir -p "${T}/src/Foo.Database"
+    printf '<Project Sdk="MSBuild.Sdk.SqlProj/2.5.0"></Project>\n' \
+        > "${T}/src/Foo.Database/Foo.Database.CSPROJ"
+    run "${SCRIPT}" "${T}"
+    [ "${status}" -eq 1 ]
+}
+
+@test "a dacpac plus a project with an upper-case extension is still dacpac-only" {
+    local T="${BATS_TEST_TMPDIR}/solution"
+    mkdir -p "${T}/src/Foo.Database" "${T}/src/Foo.Tests"
+    printf '<Project Sdk="MSBuild.Sdk.SqlProj/2.5.0"></Project>\n' \
+        > "${T}/src/Foo.Database/Foo.Database.csproj"
+    printf '<Project Sdk="Microsoft.NET.Sdk"></Project>\n' \
+        > "${T}/src/Foo.Tests/Foo.Tests.FsProj"
+    run "${SCRIPT}" "${T}"
+    [ "${status}" -eq 0 ]
+}
+
 @test "a comment merely mentioning the SqlProj SDK does not cause a false positive" {
     local T="${BATS_TEST_TMPDIR}/solution"
     mkdir -p "${T}/src/Foo.Library"

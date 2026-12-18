@@ -331,6 +331,17 @@ XML
 
 # ── slowest build parts (MSBuild log) ─────────────────────────────────────────
 
+@test "slowest build parts leaves out only a solution whose extension is lower case" {
+    local _log="${BATS_TEST_TMPDIR}/build.log"
+    write_build_log "${_log}"
+    sed -i 's/App\.slnx/Mixed.SLNX/g' "${_log}"
+
+    run_report report_slow_build "${_log}"
+
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    [[ "${output}" == *"0.50s     1%  Mixed"* ]]
+}
+
 @test "slowest build parts lists projects, targets, analyzers and generators and warns on the share and seconds thresholds" {
     local _log="${BATS_TEST_TMPDIR}/build.log"
     write_build_log "${_log}"
