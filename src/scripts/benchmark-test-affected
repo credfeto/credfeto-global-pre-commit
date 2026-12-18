@@ -30,7 +30,7 @@ SOLUTION_DIR="$1"
 [ -d "$SOLUTION_DIR" ] || die "not a directory: $SOLUTION_DIR"
 SOLUTION_DIR=$(readlink -f "$SOLUTION_DIR")
 
-ALL_CSPROJ=$(find "$SOLUTION_DIR" -type f -iname "*.csproj" -not -path "*/obj/*" -not -path "*/bin/*")
+ALL_CSPROJ=$(find "$SOLUTION_DIR" -type f -name "*.csproj" -not -path "*/obj/*" -not -path "*/bin/*")
 BENCH_PROJECTS=""
 while IFS= read -r proj; do
     [ -n "$proj" ] || continue

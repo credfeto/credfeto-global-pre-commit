@@ -145,15 +145,15 @@ CLEAR="http-cache"
 
 # With nothing to build, there is no restore and no solution for dotnet
 # format to load, so only cscleanup formats the target files.
-CSPROJ=$(find "$PWD" -type f -iname "*.csproj" | head -1)
+CSPROJ=$(find "$PWD" -type f -name "*.csproj" | head -1)
 if [ -z "$CSPROJ" ]; then
     info "No .csproj files found, skipping build"
     format_dotnet_sources "" 0
     exit 0
 fi
 
-SOLUTION=$(find "$PWD" -type f -iname "*.slnx" | head -1)
-[ -z "$SOLUTION" ] && SOLUTION=$(find "$PWD" -type f -iname "*.sln" | head -1)
+SOLUTION=$(find "$PWD" -type f -name "*.slnx" | head -1)
+[ -z "$SOLUTION" ] && SOLUTION=$(find "$PWD" -type f -name "*.sln" | head -1)
 if [ -z "$SOLUTION" ]; then
     info "No solution file found, skipping build"
     format_dotnet_sources "" 0

@@ -247,7 +247,7 @@ class TargetTimes:
         if not done or not stack or stack[-1][0] != done.group(1):
             return
         target, project, began, waited = stack.pop()
-        if waited or target in WAITING_TARGETS or project.lower().endswith(SOLUTION_SUFFIXES):
+        if waited or target in WAITING_TARGETS or project.endswith(SOLUTION_SUFFIXES):
             return
         # A target running over midnight.
         add(self.projects, project_name(project), (stamp - began) % 86400)

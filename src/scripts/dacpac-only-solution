@@ -16,13 +16,13 @@ SOLUTION_DIR="$1"
 [ -n "$SOLUTION_DIR" ] || die "usage: dacpac-only-solution <solution-dir>"
 [ -d "$SOLUTION_DIR" ] || die "not a directory: $SOLUTION_DIR"
 
-ALL_PROJECTS=$(find "$SOLUTION_DIR" -type f \( -iname "*.csproj" -o -iname "*.fsproj" -o -iname "*.vbproj" \) -not -path "*/obj/*" -not -path "*/bin/*")
+ALL_PROJECTS=$(find "$SOLUTION_DIR" -type f \( -name "*.csproj" -o -name "*.fsproj" -o -name "*.vbproj" \) -not -path "*/obj/*" -not -path "*/bin/*")
 COUNT=$(printf '%s\n' "$ALL_PROJECTS" | sed '/^$/d' | wc -l | tr -d '[:space:]')
 [ "$COUNT" -eq 1 ] || exit 1
 
 SOLE_PROJECT=$(printf '%s\n' "$ALL_PROJECTS" | sed '/^$/d')
 case "$SOLE_PROJECT" in
-    *.csproj | *.CSPROJ) ;;
+    *.csproj) ;;
     *) exit 1 ;;
 esac
 
