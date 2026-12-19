@@ -500,7 +500,14 @@ below one:
   - a file outside the repository;
   - a file outside `test/` that maps to no bats file by its own
     `test/<basename without its last extension>.bats` or a test containing
-    its basename (the "any other file" rule above).
+    its basename (the "any other file" rule above);
+  - a file whose naming files, or a test helper whose loading `.bats` files,
+    cannot be searched for because `git grep` fails; `run-bats` leaves git's
+    error visible and prints
+    `run-bats: git grep failed (exit <status>), running the whole suite`.
+    These searches run with `-c submodule.recurse=false`, since a user's
+    `submodule.recurse=true` makes git refuse `--untracked`, and cover only
+    the repository's own files.
 
 A `.bats` file under `test/` that checks the repository as a whole, rather
 than the scripts it names, can opt in to every narrowed run with a whole line
