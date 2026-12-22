@@ -359,7 +359,10 @@ hook with a message naming the file and the cap (for example
 `run-shellcheck: big.bats: shellcheck exceeded the memory cap of 6442450944
 bytes (SHELLCHECK_MEMORY_LIMIT_BYTES) and ran out of memory; the file was not
 checked`), so it is never mistaken for a lint finding or a pass. Exit status
-is `1` for lint findings and `2` when a file could not be checked.
+is `1` for lint findings and `2` when a file could not be checked. A
+shellcheck that cannot be started at all (exit `126` or `127`, for example a
+missing shared library) is reported as `shellcheck could not be started`, not
+as a cap hit.
 
 **Additional security checks** (not part of the Super-linter `VALIDATE_*` set, added independently; tool must be on PATH):
 
