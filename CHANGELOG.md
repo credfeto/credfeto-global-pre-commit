@@ -205,7 +205,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - CloudFormation detection only matches files with a top-level AWSTemplateFormatVersion key (#395)
 - Pre-commit hook protects .gitleaks.toml explicitly and drops the .gitleaks arm (#389)
 - mode-arg-convention.bats now strips trailing comments before matching forbidden git commands
-- TBD - to be finalized after review
+- check-lowercase-extensions allows .DotSettings only in that exact case (.dotsettings fails)
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
