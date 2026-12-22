@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # @@required: main
+  # @@required: merge
   acceptance-test:
     runs-on: ubuntu-latest
     # Sort order: execution order
