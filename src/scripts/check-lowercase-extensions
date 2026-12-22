@@ -21,7 +21,10 @@ die() {
 # (case-sensitively), separated by spaces. Add one only when a repository
 # needs it, with a comment naming the convention that requires it.
 # Sort order: alphabetical, ascending, case-insensitive
-ALLOWED_EXTENSIONS=""
+#   DotSettings: JetBrains ReSharper and Rider read a solution's shared settings
+#   layer only from "<solution file name>.DotSettings" (for example
+#   "App.sln.DotSettings" or "App.slnx.DotSettings"), in that exact case.
+ALLOWED_EXTENSIONS="DotSettings"
 
 # In the C locale [A-Z] is exactly the 26 upper-case ASCII letters.
 LC_ALL=C

@@ -21,15 +21,15 @@ run_script_check() {
 # make_allow_listed_check <extensions>
 # Copies the check, with lib/mode-arg.sh beside it, into the test's temporary
 # directory with ALLOWED_EXTENSIONS set to <extensions>, and prints the copy's
-# path. Fails when the script has no empty ALLOWED_EXTENSIONS line to replace.
+# path. Fails when the script has no ALLOWED_EXTENSIONS line to replace.
 make_allow_listed_check() {
     local _dir="${BATS_TEST_TMPDIR}/allow-listed-scripts"
     mkdir -p "${_dir}/lib"
     cp "${REPO_DIR}/src/scripts/lib/mode-arg.sh" "${_dir}/lib/mode-arg.sh"
-    sed "s/^ALLOWED_EXTENSIONS=\"\"\$/ALLOWED_EXTENSIONS=\"$1\"/" \
+    sed "s/^ALLOWED_EXTENSIONS=\"[^\"]*\"\$/ALLOWED_EXTENSIONS=\"$1\"/" \
         "${CHECK_LOWERCASE_EXTENSIONS}" > "${_dir}/check-lowercase-extensions"
     grep -qxF "ALLOWED_EXTENSIONS=\"$1\"" "${_dir}/check-lowercase-extensions" \
-        || fail_test "check-lowercase-extensions has no empty ALLOWED_EXTENSIONS line to replace"
+        || fail_test "check-lowercase-extensions has no ALLOWED_EXTENSIONS line to replace"
     printf '%s' "${_dir}/check-lowercase-extensions"
 }
 
@@ -123,6 +123,21 @@ make_empty_config_repo() {
     git -C "${T}" add -- listed.eXample second.Other plain.txt
     run_script_check "${_check}" "${T}"
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+@test "check-lowercase-extensions passes JetBrains .DotSettings files only in that exact case" {
+    local T
+    T="$(make_repo feature/lowercase-extensions-dotsettings)"
+    mkdir -p "${T}/src"
+    printf 'hello\n' > "${T}/App.sln.DotSettings"
+    printf 'hello\n' > "${T}/src/App.slnx.DotSettings"
+    printf 'hello\n' > "${T}/App.DOTSETTINGS"
+    git -C "${T}" add -- App.sln.DotSettings src/App.slnx.DotSettings App.DOTSETTINGS
+    run_check "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"  App.DOTSETTINGS"* ]]
+    [[ "${output}" != *"App.sln.DotSettings"* ]]
+    [[ "${output}" != *"App.slnx.DotSettings"* ]]
 }
 
 @test "check-lowercase-extensions passes a staged deletion of a file with an upper-case extension" {
