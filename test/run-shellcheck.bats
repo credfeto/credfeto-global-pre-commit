@@ -32,6 +32,11 @@ case "$_content" in
         echo "shellcheck: out of memory" >&2
         exit 251
         ;;
+    *SIMULATE_NOT_RUNNABLE*) exit 126 ;;
+    *SIMULATE_NOT_FOUND*)
+        echo "shellcheck: error while loading shared libraries: libHSDiff.so: cannot open shared object file: No such file or directory" >&2
+        exit 127
+        ;;
     *SIMULATE_HANG*) exec sleep 30 ;;
     *SIMULATE_KILLED*) kill -9 $$ ;;
     *SIMULATE_FINDING*)
@@ -119,6 +124,31 @@ run_with_stub() {
     run_with_stub "${RUN_SHELLCHECK}" -- killed.sh
     [ "${status}" -eq 2 ]
     [[ "${output}" == *"killed.sh: shellcheck was killed (exit 137)"* ]]
+}
+
+@test "run-shellcheck reports a shellcheck that cannot load its libraries (exit 127) as not started, not as a cap hit" {
+    printf 'SIMULATE_NOT_FOUND\n' > broken.sh
+    run_with_stub "${RUN_SHELLCHECK}" -- broken.sh
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"broken.sh: shellcheck could not be started (exit 127)"* ]]
+    [[ "${output}" == *"error while loading shared libraries"* ]]
+    [[ "${output}" != *"memory cap"* ]]
+}
+
+@test "run-shellcheck reports a shellcheck that is not executable (exit 126) as not started, not as a cap hit" {
+    printf 'SIMULATE_NOT_RUNNABLE\n' > denied.sh
+    run_with_stub "${RUN_SHELLCHECK}" -- denied.sh
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"denied.sh: shellcheck could not be started (exit 126)"* ]]
+    [[ "${output}" != *"memory cap"* ]]
+}
+
+@test "stdin mode reports a shellcheck that cannot be started as not started, not as a cap hit" {
+    # shellcheck disable=SC2016
+    run_with_stub sh -c 'printf "SIMULATE_NOT_FOUND\n" | "$1" -f json -' _ "${RUN_SHELLCHECK}"
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"<stdin>: shellcheck could not be started (exit 127)"* ]]
+    [[ "${output}" != *"memory cap"* ]]
 }
 
 @test "SHELLCHECK_MEMORY_LIMIT_BYTES overrides the memory cap" {
