@@ -1,7 +1,8 @@
 #!/bin/sh
 # Fails if any staged (or, with --all-files, tracked) file has an extension
-# holding an upper-case ASCII letter. File extensions must be lower case, so
-# the other scripts and hooks can match them case-sensitively.
+# holding an upper-case ASCII letter, or spells a listed extension any other
+# way than the listed one. File extensions must be lower case, so the other
+# scripts and hooks can match them case-sensitively.
 #
 # Usage: check-lowercase-extensions [--all-files]
 #
@@ -10,6 +11,11 @@
 # "appsettings.Development.json" passes, and a name with no further dot
 # ("Makefile", ".Rprofile") has no extension and passes.
 #
+# Each ALLOWED_EXTENSIONS entry is the one required spelling of that
+# extension: an extension matching an entry case-insensitively passes only
+# when it is spelt exactly as the entry, so with "DotSettings" listed,
+# ".dotsettings" and ".DOTSETTINGS" both fail.
+#
 # Staged deletions are not checked: removing a badly named file is the fix.
 
 die() {
@@ -17,13 +23,18 @@ die() {
     exit 1
 }
 
-# Extensions that legitimately hold upper-case letters, matched exactly
-# (case-sensitively), separated by spaces. Add one only when a repository
-# needs it, with a comment naming the convention that requires it.
+# Extensions whose one required spelling holds upper-case letters, separated
+# by spaces. Each entry is matched case-insensitively and must then be spelt
+# exactly as listed. Add one only when a repository needs it, with a comment
+# naming the convention that requires it.
+#   DotSettings: JetBrains Rider and ReSharper store solution settings in
+#     <solution>.sln.DotSettings / <solution>.slnx.DotSettings and need that
+#     exact casing.
 # Sort order: alphabetical, ascending, case-insensitive
-ALLOWED_EXTENSIONS=""
+ALLOWED_EXTENSIONS="DotSettings"
 
-# In the C locale [A-Z] is exactly the 26 upper-case ASCII letters.
+# In the C locale [A-Z] is exactly the 26 upper-case ASCII letters, and
+# tolower changes only those.
 LC_ALL=C
 export LC_ALL
 
@@ -40,11 +51,14 @@ trap 'rm -f "$TARGET_FILE"' EXIT
 
 git_target_files '' > "$TARGET_FILE" || die "cannot list files"
 
+# Each offender line starts with the rule it broke, "U " for an upper-case
+# extension or "W " for a listed extension in the wrong case, so the two kinds
+# can be reported under their own headings.
 OFFENDERS=$(awk -v allowed="$ALLOWED_EXTENSIONS" '
     BEGIN {
         count = split(allowed, entries, " ")
         for (i = 1; i <= count; i++) {
-            is_allowed[entries[i]] = 1
+            required[tolower(entries[i])] = entries[i]
         }
     }
     {
@@ -56,8 +70,13 @@ OFFENDERS=$(awk -v allowed="$ALLOWED_EXTENSIONS" '
             next
         }
         extension = substr(name, dot + 1)
-        if (extension ~ /[A-Z]/ && !(extension in is_allowed)) {
-            print
+        folded = tolower(extension)
+        if (folded in required) {
+            if (extension != required[folded]) {
+                print "W " $0 " (use ." required[folded] ")"
+            }
+        } else if (extension ~ /[A-Z]/) {
+            print "U " $0
         }
     }
 ' "$TARGET_FILE") || die "awk failed"
@@ -66,6 +85,17 @@ if [ -z "$OFFENDERS" ]; then
     exit 0
 fi
 
-printf '\n\033[31m\342\234\227\033[0m %s\n' "File extensions must be lower case; rename these files:" >&2
-printf '%s\n' "$OFFENDERS" | sed 's/^/  /' | sort -u >&2
+UPPER_CASE=$(printf '%s\n' "$OFFENDERS" | sed -n 's/^U /  /p' | sort -u)
+WRONG_CASE=$(printf '%s\n' "$OFFENDERS" | sed -n 's/^W /  /p' | sort -u)
+
+if [ -n "$UPPER_CASE" ]; then
+    printf '\n\033[31m\342\234\227\033[0m %s\n' "File extensions must be lower case; rename these files:" >&2
+    printf '%s\n' "$UPPER_CASE" >&2
+fi
+
+if [ -n "$WRONG_CASE" ]; then
+    printf '\n\033[31m\342\234\227\033[0m %s\n' "Listed extensions must use their listed spelling; rename these files:" >&2
+    printf '%s\n' "$WRONG_CASE" >&2
+fi
+
 exit 1
