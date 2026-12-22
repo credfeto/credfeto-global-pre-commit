@@ -20,16 +20,17 @@ run_script_check() {
 
 # make_allow_listed_check <extensions>
 # Copies the check, with lib/mode-arg.sh beside it, into the test's temporary
-# directory with ALLOWED_EXTENSIONS set to <extensions>, and prints the copy's
-# path. Fails when the script has no empty ALLOWED_EXTENSIONS line to replace.
+# directory with ALLOWED_EXTENSIONS set to <extensions> in place of whatever
+# list it holds, and prints the copy's path. Fails when the script has no
+# ALLOWED_EXTENSIONS line to replace.
 make_allow_listed_check() {
     local _dir="${BATS_TEST_TMPDIR}/allow-listed-scripts"
     mkdir -p "${_dir}/lib"
     cp "${REPO_DIR}/src/scripts/lib/mode-arg.sh" "${_dir}/lib/mode-arg.sh"
-    sed "s/^ALLOWED_EXTENSIONS=\"\"\$/ALLOWED_EXTENSIONS=\"$1\"/" \
+    sed "s/^ALLOWED_EXTENSIONS=\"[^\"]*\"\$/ALLOWED_EXTENSIONS=\"$1\"/" \
         "${CHECK_LOWERCASE_EXTENSIONS}" > "${_dir}/check-lowercase-extensions"
     grep -qxF "ALLOWED_EXTENSIONS=\"$1\"" "${_dir}/check-lowercase-extensions" \
-        || fail_test "check-lowercase-extensions has no empty ALLOWED_EXTENSIONS line to replace"
+        || fail_test "check-lowercase-extensions has no ALLOWED_EXTENSIONS line to replace"
     printf '%s' "${_dir}/check-lowercase-extensions"
 }
 
@@ -98,19 +99,25 @@ make_empty_config_repo() {
     [[ "${output}" == *"  Dockerfile.Production"* ]]
 }
 
-@test "check-lowercase-extensions passes an allow-listed extension only in its exact case" {
+@test "check-lowercase-extensions passes an allow-listed extension only in its listed spelling" {
     local T _check
     T="$(make_repo feature/lowercase-extensions-allow-list)"
     _check="$(make_allow_listed_check 'eXample Other')"
     printf 'hello\n' > "${T}/listed.eXample"
     printf 'hello\n' > "${T}/upper.EXAMPLE"
     printf 'hello\n' > "${T}/title.Example"
-    git -C "${T}" add -- listed.eXample upper.EXAMPLE title.Example
+    printf 'hello\n' > "${T}/lower.example"
+    printf 'hello\n' > "${T}/second.other"
+    git -C "${T}" add -- listed.eXample upper.EXAMPLE title.Example lower.example second.other
     run_script_check "${_check}" "${T}"
     [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"  upper.EXAMPLE"* ]]
-    [[ "${output}" == *"  title.Example"* ]]
+    [[ "${output}" == *"Listed extensions must use their listed spelling"* ]]
+    [[ "${output}" == *"  upper.EXAMPLE (use .eXample)"* ]]
+    [[ "${output}" == *"  title.Example (use .eXample)"* ]]
+    [[ "${output}" == *"  lower.example (use .eXample)"* ]]
+    [[ "${output}" == *"  second.other (use .Other)"* ]]
     [[ "${output}" != *"listed.eXample"* ]]
+    [[ "${output}" != *"File extensions must be lower case"* ]]
 }
 
 @test "check-lowercase-extensions passes when every staged extension is allow-listed or lower case" {
@@ -123,6 +130,78 @@ make_empty_config_repo() {
     git -C "${T}" add -- listed.eXample second.Other plain.txt
     run_script_check "${_check}" "${T}"
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+@test "check-lowercase-extensions reports upper-case and wrong-spelling offenders under their own headings" {
+    local T _check
+    T="$(make_repo feature/lowercase-extensions-allow-list-headings)"
+    _check="$(make_allow_listed_check 'eXample')"
+    printf 'hello\n' > "${T}/file.TXT"
+    printf 'hello\n' > "${T}/listed.example"
+    git -C "${T}" add -- file.TXT listed.example
+    run_script_check "${_check}" "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"File extensions must be lower case; rename these files:"*"  file.TXT"*"Listed extensions must use their listed spelling; rename these files:"*"  listed.example (use .eXample)"* ]]
+    [[ "${output}" != *"file.TXT (use"* ]]
+}
+
+@test "check-lowercase-extensions passes staged JetBrains DotSettings files" {
+    local T
+    T="$(make_repo feature/lowercase-extensions-dotsettings)"
+    printf 'hello\n' > "${T}/Foo.sln.DotSettings"
+    printf 'hello\n' > "${T}/Foo.slnx.DotSettings"
+    printf 'hello\n' > "${T}/file.txt"
+    git -C "${T}" add -- Foo.sln.DotSettings Foo.slnx.DotSettings file.txt
+    run_check "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+@test "check-lowercase-extensions --all-files passes a tracked JetBrains DotSettings file" {
+    local T
+    T="$(make_repo feature/lowercase-extensions-dotsettings-all-files)"
+    printf 'hello\n' > "${T}/Foo.slnx.DotSettings"
+    commit_without_hooks "${T}" . > /dev/null
+    run_check "${T}" --all-files
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+@test "check-lowercase-extensions rejects each other spelling of DotSettings and names the required one" {
+    local T _ext
+    for _ext in dotsettings dOtSeTtInGs DOTSETTINGS Dotsettings; do
+        T="$(make_repo "feature/lowercase-extensions-dotsettings-${_ext}")"
+        printf 'hello\n' > "${T}/Foo.slnx.${_ext}"
+        git -C "${T}" add -- "Foo.slnx.${_ext}"
+        run_check "${T}"
+        [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+        [[ "${output}" == *"Listed extensions must use their listed spelling"* ]] \
+            || fail_test "no listed-spelling heading for .${_ext}: ${output}"
+        [[ "${output}" == *"  Foo.slnx.${_ext} (use .DotSettings)"* ]] \
+            || fail_test "Foo.slnx.${_ext} not reported with .DotSettings: ${output}"
+    done
+}
+
+@test "check-lowercase-extensions --all-files rejects a tracked lower-case dotsettings file" {
+    local T
+    T="$(make_repo feature/lowercase-extensions-dotsettings-lower-all-files)"
+    printf 'hello\n' > "${T}/Foo.slnx.dotsettings"
+    commit_without_hooks "${T}" . > /dev/null
+    run_check "${T}" --all-files
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"  Foo.slnx.dotsettings (use .DotSettings)"* ]]
+}
+
+@test "check-lowercase-extensions still rejects an upper-case extension that is not listed" {
+    local T
+    T="$(make_repo feature/lowercase-extensions-unlisted-upper)"
+    printf 'hello\n' > "${T}/file.TXT"
+    printf 'hello\n' > "${T}/file.txt"
+    git -C "${T}" add -- file.TXT file.txt
+    run_check "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"File extensions must be lower case; rename these files:"* ]]
+    [[ "${output}" == *"  file.TXT"* ]]
+    [[ "${output}" != *"file.txt"* ]]
+    [[ "${output}" != *"Listed extensions must use their listed spelling"* ]]
 }
 
 @test "check-lowercase-extensions passes a staged deletion of a file with an upper-case extension" {
@@ -222,6 +301,26 @@ make_empty_config_repo() {
     git -C "${T}" rm --quiet -- Foo.TXT
     printf 'changed\n' > "${T}/plain.txt"
     git -C "${T}" add -- plain.txt
+    run_hook "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+@test "hook rejects a staged lower-case dotsettings file" {
+    local T
+    T="$(make_empty_config_repo feature/lowercase-extensions-hook-dotsettings-lower)"
+    printf 'hello\n' > "${T}/Foo.slnx.dotsettings"
+    git -C "${T}" add -- Foo.slnx.dotsettings
+    run_hook "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"  Foo.slnx.dotsettings (use .DotSettings)"* ]]
+    [[ "${output}" == *"must use its listed spelling"* ]]
+}
+
+@test "hook passes a staged JetBrains DotSettings file" {
+    local T
+    T="$(make_empty_config_repo feature/lowercase-extensions-hook-dotsettings)"
+    printf 'hello\n' > "${T}/Foo.slnx.DotSettings"
+    git -C "${T}" add -- Foo.slnx.DotSettings
     run_hook "${T}"
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
 }
