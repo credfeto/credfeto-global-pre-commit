@@ -62,6 +62,7 @@ make_empty_config_repo() {
     [[ "${output}" == *"  Foo.CS"* ]]
     [[ "${output}" == *"  src/Foo.CsProj"* ]]
     [[ "${output}" != *"plain.txt"* ]]
+    [[ "${output}" != *"Listed extensions must use their listed spelling"* ]]
 }
 
 @test "check-lowercase-extensions passes lower-case, extensionless, dot-file and multi-dot names" {
@@ -195,20 +196,6 @@ make_empty_config_repo() {
     run_check "${T}" --all-files
     [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
     [[ "${output}" == *"  Foo.slnx.dotsettings (use .DotSettings)"* ]]
-}
-
-@test "check-lowercase-extensions still rejects an upper-case extension that is not listed" {
-    local T
-    T="$(make_repo feature/lowercase-extensions-unlisted-upper)"
-    printf 'hello\n' > "${T}/file.TXT"
-    printf 'hello\n' > "${T}/file.txt"
-    git -C "${T}" add -- file.TXT file.txt
-    run_check "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"File extensions must be lower case; rename these files:"* ]]
-    [[ "${output}" == *"  file.TXT"* ]]
-    [[ "${output}" != *"file.txt"* ]]
-    [[ "${output}" != *"Listed extensions must use their listed spelling"* ]]
 }
 
 @test "check-lowercase-extensions passes a staged deletion of a file with an upper-case extension" {
