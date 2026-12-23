@@ -142,16 +142,6 @@ setup() {
 
 # ── template repos: blank enforcement ─────────────────────────────────────────
 
-@test "blank CHANGELOG.md in a *-template repo passes" {
-    local T
-    T="$(make_repo feature/changelog-template-blank-test)"
-    git -C "${T}" remote add origin "git@github.com:credfeto/cs-template.git"
-    printf '%s\n' "${PRISTINE_CHANGELOG}" > "${T}/CHANGELOG.md"
-    git -C "${T}" add CHANGELOG.md
-    run_check_changelog "${T}" "${FAKE_BIN}"
-    [ "${status}" -eq 0 ]
-}
-
 @test "CHANGELOG.md with an entry in a *-template repo is rejected" {
     local T
     T="$(make_repo feature/changelog-template-entry-test)"
@@ -211,7 +201,7 @@ CHANGELOG_EOF
     [ "${status}" -eq 0 ]
 }
 
-@test "reference blank changelog is generated even though the fake dotnet errors on an existing file (regression guard for #219)" {
+@test "blank CHANGELOG.md in a *-template repo passes, generating the reference blank changelog even though the fake dotnet errors on an existing file (regression guard for #219)" {
     local T
     T="$(make_repo feature/changelog-template-reference-generation-test)"
     git -C "${T}" remote add origin "git@github.com:credfeto/cs-template.git"
