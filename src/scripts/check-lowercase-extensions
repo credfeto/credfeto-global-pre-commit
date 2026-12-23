@@ -24,9 +24,8 @@ die() {
 }
 
 # Extensions whose one required spelling holds upper-case letters, separated
-# by spaces. Each entry is matched case-insensitively and must then be spelt
-# exactly as listed. Add one only when a repository needs it, with a comment
-# naming the convention that requires it.
+# by spaces. Add one only when a repository needs it, with a comment naming
+# the convention that requires it.
 #   DotSettings: JetBrains Rider and ReSharper store solution settings in
 #     <solution>.sln.DotSettings / <solution>.slnx.DotSettings and need that
 #     exact casing.
