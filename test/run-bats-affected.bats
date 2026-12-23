@@ -92,11 +92,6 @@ setup() {
     assert_ran_only "${status}" "${output}" marker-delta
 }
 
-@test "run-bats with a script runs the test file named after it" {
-    run_affected "${T}" src/scripts/alpha-tool.sh
-    assert_ran_only "${status}" "${output}" marker-alpha
-}
-
 @test "run-bats with a script referenced by several tests runs all of them and no others" {
     run_affected "${T}" src/scripts/shared-tool.sh
     assert_ran_only "${status}" "${output}" marker-beta marker-gamma
@@ -703,12 +698,6 @@ run_affected_range() {
     assert_ran_only "${status}" "${output}" marker-alpha
 }
 
-@test "run-bats adds a test marked to run always to a narrowed run" {
-    write_marker_test "${T}/test/delta.bats" marker-delta "run-bats: always"
-    run_affected "${T}" src/scripts/alpha-tool.sh
-    assert_ran_only "${status}" "${output}" marker-alpha marker-delta
-}
-
 @test "run-bats runs no test marked to run always when no file qualifies" {
     write_marker_test "${T}/test/delta.bats" marker-delta "run-bats: always"
     printf 'notes\n' > "${T}/README.md"
@@ -722,14 +711,14 @@ run_affected_range() {
     assert_ran_only "${status}" "${output}" marker-alpha
 }
 
-@test "run-bats prints how many of the bats files a narrowed run selected" {
+@test "run-bats with a script runs the test file named after it and prints how many of the bats files it selected" {
     run_affected "${T}" src/scripts/alpha-tool.sh
     assert_ran_only "${status}" "${output}" marker-alpha
     [[ "${output}" == *"run-bats: selected 1 of 9 bats files"* ]] ||
         fail_with_run_output "${status}" "${output}" "a selected 1 of 9 line"
 }
 
-@test "run-bats counts a test marked to run always among the selected bats files" {
+@test "run-bats adds a test marked to run always to a narrowed run and counts it among the selected bats files" {
     write_marker_test "${T}/test/delta.bats" marker-delta "run-bats: always"
     run_affected "${T}" src/scripts/alpha-tool.sh
     assert_ran_only "${status}" "${output}" marker-alpha marker-delta
