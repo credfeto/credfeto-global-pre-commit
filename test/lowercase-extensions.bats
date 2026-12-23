@@ -166,17 +166,24 @@ make_empty_config_repo() {
 }
 
 @test "check-lowercase-extensions rejects each other spelling of DotSettings and names the required one" {
-    local T _ext
-    for _ext in dotsettings dOtSeTtInGs DOTSETTINGS Dotsettings; do
-        T="$(make_repo "feature/lowercase-extensions-dotsettings-${_ext}")"
-        printf 'hello\n' > "${T}/Foo.slnx.${_ext}"
-        git -C "${T}" add -- "Foo.slnx.${_ext}"
-        run_check "${T}"
-        [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-        [[ "${output}" == *"Listed extensions must use their listed spelling"* ]] \
-            || fail_test "no listed-spelling heading for .${_ext}: ${output}"
-        [[ "${output}" == *"  Foo.slnx.${_ext} (use .DotSettings)"* ]] \
-            || fail_test "Foo.slnx.${_ext} not reported with .DotSettings: ${output}"
+    local T _i _name
+    # Sort order: unsorted; lower, mixed, upper, then title case
+    local -a _spellings=(dotsettings dOtSeTtInGs DOTSETTINGS Dotsettings)
+    T="$(make_repo feature/lowercase-extensions-dotsettings-spellings)"
+    # A numbered stem per file, so no two names differ only in case.
+    for _i in "${!_spellings[@]}"; do
+        _name="Foo${_i}.slnx.${_spellings[_i]}"
+        printf 'hello\n' > "${T}/${_name}"
+        git -C "${T}" add -- "${_name}"
+    done
+    run_check "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Listed extensions must use their listed spelling"* ]] \
+        || fail_test "no listed-spelling heading: ${output}"
+    for _i in "${!_spellings[@]}"; do
+        _name="Foo${_i}.slnx.${_spellings[_i]}"
+        [[ "${output}" == *"  ${_name} (use .DotSettings)"* ]] \
+            || fail_test "${_name} not reported with .DotSettings: ${output}"
     done
 }
 
