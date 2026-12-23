@@ -85,17 +85,18 @@ if [ -z "$OFFENDERS" ]; then
     exit 0
 fi
 
-UPPER_CASE=$(printf '%s\n' "$OFFENDERS" | sed -n 's/^U /  /p' | sort -u)
-WRONG_CASE=$(printf '%s\n' "$OFFENDERS" | sed -n 's/^W /  /p' | sort -u)
+# report_group <rule> <heading>
+# Prints <heading> and the offenders that broke <rule> ("U" or "W"), sorted,
+# or nothing when there are none.
+report_group() {
+    GROUP=$(printf '%s\n' "$OFFENDERS" | sed -n "s/^$1 /  /p" | sort -u)
+    if [ -n "$GROUP" ]; then
+        printf '\n\033[31m\342\234\227\033[0m %s\n' "$2" >&2
+        printf '%s\n' "$GROUP" >&2
+    fi
+}
 
-if [ -n "$UPPER_CASE" ]; then
-    printf '\n\033[31m\342\234\227\033[0m %s\n' "File extensions must be lower case; rename these files:" >&2
-    printf '%s\n' "$UPPER_CASE" >&2
-fi
-
-if [ -n "$WRONG_CASE" ]; then
-    printf '\n\033[31m\342\234\227\033[0m %s\n' "Listed extensions must use their listed spelling; rename these files:" >&2
-    printf '%s\n' "$WRONG_CASE" >&2
-fi
+report_group U "File extensions must be lower case; rename these files:"
+report_group W "Listed extensions must use their listed spelling; rename these files:"
 
 exit 1
