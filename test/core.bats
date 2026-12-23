@@ -185,6 +185,21 @@ assert_workflow_named_allowed() {
     [ "${status}" -eq 1 ]
 }
 
+# ai/global/*.md is caught earlier by the linter config guard, so a non-.md
+# file is the only path that reaches the template-only guard itself.
+@test "changing a non-.md file under ai/global/ in a non-template repo is rejected by the template-only guard" {
+    local T
+    T="$(make_repo feature/template-only-ai-global-non-md-test)"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/ai/global"
+    printf 'notes\n' > "${T}/ai/global/notes.txt"
+    git -C "${T}" add .pre-commit-config.yaml ai/global/notes.txt
+    run_hook "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Template-only files cannot be changed in this repository:"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n  ai/global/notes.txt\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+}
+
 @test "changing ai/global/ in cs-template is allowed (whitelisted: it's the canonical source)" {
     local T
     T="$(make_repo feature/ai-global-cs-template-whitelist-test)"
@@ -561,7 +576,9 @@ assert_workflow_named_allowed() {
     printf '# local notes\n' > "${T}/ai/local/notes.instructions.md"
     git -C "${T}" add .pre-commit-config.yaml ai/local/notes.instructions.md
     run_hook_as_hooks_repo "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Protected files cannot be added or changed:"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n  ai/local/notes.instructions.md\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "staging root .gitignore in non-hooks repo is rejected (issue #186 follow-up)" {
@@ -691,7 +708,9 @@ assert_workflow_named_allowed() {
     printf -- '---\n# Maintain in repo: owner-repo\nname: test\non: push\n' > "${T}/.github/workflows/test.yml"
     git -C "${T}" add .github/workflows/test.yml
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Workflow/action files maintained in another repo cannot be added, changed, or deleted:"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n  .github/workflows/test.yml\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "rewriting the ownership comment to self-authorise in the same commit is still rejected" {
