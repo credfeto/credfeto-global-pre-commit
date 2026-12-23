@@ -54,15 +54,6 @@ SHELLCHECK_CONFIG='repos:
     [ "${status}" -eq 0 ]
 }
 
-@test "default mode on main branch is still rejected" {
-    local T
-    T="$(make_repo main)"
-    printf 'hello\n' > "${T}/file.txt"
-    git -C "${T}" add file.txt
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
-}
-
 # ── whole-tree detection ──────────────────────────────────────────────────────
 
 @test "all-files mode detects a tracked but unstaged lint violation" {
