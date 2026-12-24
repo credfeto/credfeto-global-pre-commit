@@ -187,7 +187,7 @@ fail() { ISSUES=$((ISSUES + 1)); }
 
 tick()  { printf "  \033[32m✓\033[0m  %-38s %s\n" "$1" "$2"; }
 cross() { printf "  \033[31m✗\033[0m  %-38s %s\n" "$1" "$2"; fail; }
-skip()  { printf "  \033[33m–\033[0m  %-38s %s\n" "$1" "$2"; }
+skip()  { printf "  \033[33m-\033[0m  %-38s %s\n" "$1" "$2"; }
 
 # ── Sanity-check the pre-commit config ────────────────────────────────────────
 # Every hook in this repo's .pre-commit-config.yaml uses `language: system`
@@ -212,7 +212,7 @@ fi
 echo "Hooks directory: $HOOKS_DIR"
 echo ""
 echo "Check status:"
-echo "  ✓ active   ✗ tool not installed (skipped)   – conditional on file type"
+echo "  ✓ active   ✗ tool not installed (skipped)   - conditional on file type"
 echo ""
 
 # ── Always-on checks ──────────────────────────────────────────────────────────
@@ -311,7 +311,7 @@ fi
 # ── Super-linter equivalent via pre-commit ────────────────────────────────────
 echo ""
 echo "Super-linter equivalent (run by pre-commit, staged files only):"
-echo "  – every hook is language: system; tools must be on PATH"
+echo "  - every hook is language: system; tools must be on PATH"
 echo ""
 
 # pre-commit-hooks ships ~20 small individual binaries (check-merge-conflict,

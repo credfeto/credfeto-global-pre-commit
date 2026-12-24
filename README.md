@@ -178,7 +178,7 @@ shared location such as `/opt` and run `./install --system` from there.
 ### Why every hook is `language: system`
 
 By default, pre-commit auto-installs each hook into its own managed environment
-(a Python venv, a node_modules, etc.) on first run, typically 1–3 minutes
+(a Python venv, a node_modules, etc.) on first run, typically 1-3 minutes
 and ~150 MB on disk. That cost is a one-off on a developer workstation, but on
 ephemeral containers (Docker / CI / agent spawns) it's paid on every fresh
 spawn.
@@ -202,7 +202,7 @@ Global pre-commit hooks installed.
 Hooks directory: /home/user/.global-hooks/src/hooks
 
 Check status:
-  ✓ active   ✗ tool not installed (skipped)   – conditional on file type
+  ✓ active   ✗ tool not installed (skipped)   - conditional on file type
 
 Always-on:
   ✓  No merge commits
@@ -212,12 +212,12 @@ Always-on:
   ✗  Secret scanning (trufflehog)        not installed; see install instructions below
 
 Conditional (triggered by file type + tool availability):
-  –  .NET build + test (*.cs/csproj/sln)  dotnet 10.0.203
-  –  NPM tests (*.ts/tsx/js/jsx)          npm 10.9.7
-  –  T-SQL lint: dotnet tsqllint (*.sql)  dotnet 10.0.203
+  -  .NET build + test (*.cs/csproj/sln)  dotnet 10.0.203
+  -  NPM tests (*.ts/tsx/js/jsx)          npm 10.9.7
+  -  T-SQL lint: dotnet tsqllint (*.sql)  dotnet 10.0.203
   ✗  SQL style: sqlfluff (*.sql)          not installed
   ✗  CloudFormation: cfn-lint             not installed
-  –  pre-commit framework                 delegated if .pre-commit-config.yaml present
+  -  pre-commit framework                 delegated if .pre-commit-config.yaml present
 
 To install missing tools:
   trufflehog:  curl -sSfL https://raw.githubusercontent.com/trufflesecurity/trufflehog/main/scripts/install.sh | sh -s -- -b /usr/local/bin
@@ -267,6 +267,7 @@ of wrappers to check.
 | No merge commits | `scripts/check-merge-commits` | Blocks if `MERGE_HEAD` is present (rebase instead of merge) |
 | ASCII-only file names | `scripts/check-ascii-filenames` | Fails, naming each one, if a staged file (every tracked file in `--all-files` mode) has a name holding a non-ASCII byte. Staged deletions are not checked |
 | Lower-case file extensions | `scripts/check-lowercase-extensions` | Fails, naming each one, if a staged file (every tracked file in `--all-files` mode) has an extension holding an upper-case letter, so the other scripts and hooks match extensions case-sensitively. The extension is the last `.`-segment of the base name once leading dots are stripped, so `appsettings.Development.json`, `Makefile` and `.Rprofile` pass. An extension that legitimately needs upper case passes only when listed, in its exact case, in the script's `ALLOWED_EXTENSIONS` (empty by default). Staged deletions are not checked |
+| No em or en dashes | `scripts/check-no-em-dashes` | Fails, giving `file:line` for each one, if a line the commit adds (any line of a tracked file in `--all-files` mode) holds an em dash (U+2014) or an en dash (U+2013). Mirrors the pull request `check-no-em-dashes` action: files under `ai/global/` are skipped, the root `CHANGELOG.md` is checked only above its first released heading, and files holding a NUL byte, symlinks and submodules are skipped. Commit mode reads the staged copy; a renamed file counts as all added. Matched as UTF-8 bytes, so the locale does not matter. Staged deletions are not checked |
 | No ignored files tracked | `scripts/check-ignored-files` | Fails if a tracked file is matched by `.gitignore` rules |
 | No `src/FunFair.props` outside funfair-tech | `scripts/check-funfair-props` | When the `origin` remote's owner is not `funfair-tech` (case-insensitive; skipped when there is no `origin`), `git rm`s a tracked `src/FunFair.props` (staging the removal) or deletes an untracked one, then fails so the commit can be re-run with the removal included. Under `git commit -a`, `-i` or `<paths>`, git discards index changes made by a failing hook, so the file is only deleted and the message gives the `git rm` command to stage it. Also runs in `--all-files` mode |
 | Secret scanning | `scripts/check-secrets` | Runs `trufflehog --only-verified`; **skipped if not installed** |
@@ -793,6 +794,7 @@ system package manager rather than `pre-commit autoupdate`.
 | `scripts/buildcheck` | Vendored from [credfeto/scripts: buildcheck](https://github.com/credfeto/scripts/blob/main/development/buildcheck) |
 | `scripts/check-ascii-filenames` | Local addition, fails when a staged (or, with `--all-files`, tracked) file name is not ASCII only |
 | `scripts/check-lowercase-extensions` | Local addition, fails when a staged (or, with `--all-files`, tracked) file's extension is not lower case and not in the script's `ALLOWED_EXTENSIONS` |
+| `scripts/check-no-em-dashes` | Port of [check-no-em-dashes](https://github.com/funfair-tech/funfair-server-template/blob/main/.github/actions/check-no-em-dashes/action.yml) for the lines a commit adds (or, with `--all-files`, every tracked file) |
 | `scripts/check-ignored-files` | Port of [check-no-ignored-files](https://github.com/funfair-tech/funfair-server-template/blob/main/.github/actions/check-no-ignored-files/action.yml) |
 | `scripts/check-funfair-props` | Local addition, removes `src/FunFair.props` from repositories whose `origin` remote is not owned by `funfair-tech` |
 | `scripts/check-reference-repo` | Local addition, fails when the repository is a read-only reference clone under `$REFERENCE_REPO_ROOT` (default `$HOME/work/reference`); run by both `pre-commit` and `pre-push` |
@@ -817,7 +819,7 @@ system package manager rather than `pre-commit autoupdate`.
 | `scripts/lib/dotnet-tool.sh` | Local addition, finds and runs the dotnet tools the hook and `buildcheck`, `buildtest` and `check-changelog` use: from a local tool manifest found from the working directory (run as `dotnet <command>`), else a global install on `PATH` (run as `<command>`), else a global install in `$HOME/.dotnet/tools`, failing with a not installed error otherwise. The method found is exported as `DOTNET_TOOL_RUN_<COMMAND>` (the command upper-cased, other characters as `_`), so the scripts the hook runs reuse it without looking the tool up again |
 | `scripts/lib/dotnet-format.sh` | Local addition, sourced by `buildtest`: runs `dotnet format` on the target `.cs` files (with `--no-restore` once `buildtest` has restored the solution), then `cscleanup` (`Credfeto.DotNet.Repo.Formatter`) on the target `.cs` and `.csproj` files, re-staging every file it targeted; the targets are the staged files, or every tracked one with `--all-files` |
 | `scripts/lib/dotnet-sdk-check.sh` | Local addition, sourced by `buildtest` and `buildcheck`: fails early, listing the installed SDKs, when `global.json` pins a .NET SDK feature band that is not installed, and reports whether the resolved SDK is a pre-release build |
-| `scripts/lib/mode-arg.sh` | Local addition, sourced by the `pre-commit` hook and by `buildtest`, `check-ascii-filenames`, `check-changelog`, `check-lowercase-extensions`, `clean-package-lock-registry` and `run-bats`: parses the shared `[--all-files]` argument and lists the target files, staged ones in commit mode or every tracked one with `--all-files` |
+| `scripts/lib/mode-arg.sh` | Local addition, sourced by the `pre-commit` hook and by `buildtest`, `check-ascii-filenames`, `check-changelog`, `check-lowercase-extensions`, `check-no-em-dashes`, `clean-package-lock-registry` and `run-bats`: parses the shared `[--all-files]` argument and lists the target files, staged ones in commit mode or every tracked one with `--all-files` |
 | `scripts/lib/precommit-timings.sh` | Local addition, sourced by the `pre-commit` and `commit-msg` hooks: times each step the `pre-commit` hook runs, writes the timings to the git directory on success, and the `commit-msg` hook adds them as the `Pre-commit-Timings` trailer (see [Pre-commit timings](#pre-commit-timings)) |
 | `scripts/lib/slow-report.sh` | Local addition, sourced by `buildtest` and `run-bats`: the warning-only slowest tests and slowest build parts reports, which never fail the commit (see [Slow tests and slow build parts](#slow-tests-and-slow-build-parts)) |
 | `scripts/lib/dash-file-args.sh` | Local addition, sourced by `run-eslint`, `run-pylint` and `run-stylelint`: prefixes `./` to each file argument starting with `-` in the wrapper's own arguments, so a file name starting with `-` is never read as the tool's option |
