@@ -1,0 +1,192 @@
+#!/bin/sh
+# Fails, reporting each one as file:line, if a line added by the commit (or,
+# with --all-files, any line of a tracked file) holds an em dash (U+2014) or
+# an en dash (U+2013).
+#
+# Usage: check-no-em-dashes [--all-files]
+#
+# Mirrors the pull request check-no-em-dashes action (maintained in
+# funfair-server-template), so a tree that passes --all-files passes it:
+# - every tracked file is checked except those under ai/global/;
+# - in the root CHANGELOG.md only the lines before the first released
+#   heading (a "## [" line that is not "## [Unreleased]", in any case) are
+#   checked, so released history is left alone;
+# - a file whose content holds a NUL byte anywhere is binary and skipped, and
+#   so is anything that is not a regular file (a symlink, a submodule).
+#
+# Commit mode checks only the lines the commit adds, read from the index, so
+# an older line nobody touched does not block unrelated work. A rename is
+# diffed as a deletion plus an addition, so every line of a renamed file
+# counts as added under its new name, the name the action reports. Staged
+# deletions are not checked. --all-files checks the whole working tree copy
+# of every tracked file, as the action does on its checkout.
+#
+# The dashes are matched as their UTF-8 bytes in the C locale, which finds
+# them whatever locale the caller has. They are built from octal escapes so
+# this script holds no dash itself.
+
+die() {
+    printf '\n\033[31m\342\234\227\033[0m %s\n' "$*" >&2
+    exit 1
+}
+
+# Byte-wise matching: in the C locale grep and awk compare bytes, so the
+# three-byte UTF-8 sequences match exactly, however the caller's locale
+# would decode them.
+LC_ALL=C
+export LC_ALL
+
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+# shellcheck source=src/scripts/lib/mode-arg.sh
+. "$SCRIPT_DIR/lib/mode-arg.sh"
+parse_all_files_mode_arg "$1"
+
+EM_DASH=$(printf '\342\200\224')
+EN_DASH=$(printf '\342\200\223')
+
+# The only path prefix the pull request action leaves out.
+# Sort order: alphabetical, ascending, case-insensitive
+EXCLUDED_PREFIXES="ai/global/"
+
+REPO_ROOT=$(git rev-parse --show-toplevel) || die "not in a git repository"
+cd "$REPO_ROOT" || die "cannot cd to $REPO_ROOT"
+
+WORK_DIR=$(mktemp -d "${TMPDIR:-/tmp}/check-no-em-dashes.XXXXXXXXXX") || die "mktemp failed"
+trap 'rm -rf "$WORK_DIR"' EXIT
+# dash runs no EXIT trap for a signal that kills it, so an interrupt exits
+# through the EXIT trap instead.
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+FILE_LIST="$WORK_DIR/files"
+STAGED_COPY="$WORK_DIR/staged"
+PATCH_FILE="$WORK_DIR/patch"
+VIOLATIONS="$WORK_DIR/violations"
+: > "$VIOLATIONS"
+
+# git_target_files reads git's list NUL-separated, so each name is the real
+# one rather than git's C-quoted form. A name containing a newline is checked
+# as two lines; such names are not supported.
+git_target_files '' > "$FILE_LIST" || die "cannot list files"
+
+# is_excluded <file>
+# Succeeds when <file> (repo-root-relative) starts with an excluded prefix.
+is_excluded() {
+    for _prefix in $EXCLUDED_PREFIXES; do
+        case "$1" in
+            "$_prefix"*) return 0 ;;
+        esac
+    done
+    return 1
+}
+
+# released_heading_line <file> <content>
+# Prints the line number of the first released heading in the root
+# CHANGELOG.md, the line the check stops at, or 0 for any other file or when
+# there is none.
+released_heading_line() {
+    if [ "$1" != "CHANGELOG.md" ]; then
+        printf '0'
+        return 0
+    fi
+    awk '
+        /^## \[/ && tolower(substr($0, 5, 11)) != "unreleased]" {
+            found = NR
+            exit
+        }
+        END { printf "%d", found }
+    ' "$2"
+}
+
+# whole_file_dash_lines <content> <stop line>
+# Prints the number of every line of <content> holding a dash, stopping at
+# <stop line> when it is not 0.
+whole_file_dash_lines() {
+    awk -v em="$EM_DASH" -v en="$EN_DASH" -v stop="$2" '
+        stop > 0 && NR >= stop { exit }
+        index($0, em) || index($0, en) { print NR }
+    ' "$1"
+}
+
+# added_dash_lines <file> <stop line>
+# Prints the new line number of every line the staged change to <file> adds
+# that holds a dash, ignoring those at or after <stop line> when it is not 0.
+added_dash_lines() {
+    git_staged_file_patch "$1" > "$PATCH_FILE" || return 1
+    awk -v em="$EM_DASH" -v en="$EN_DASH" -v stop="$2" '
+        /^diff --git / {
+            in_hunk = 0
+            next
+        }
+        /^@@ / {
+            target = $3
+            sub(/^\+/, "", target)
+            split(target, parts, ",")
+            line = parts[1] + 0
+            in_hunk = 1
+            next
+        }
+        !in_hunk { next }
+        /^\+/ {
+            if ((stop == 0 || line < stop) && (index($0, em) || index($0, en))) {
+                print line
+            }
+            line++
+            next
+        }
+        /^ / { line++ }
+    ' "$PATCH_FILE"
+}
+
+while IFS= read -r FILE; do
+    [ -n "$FILE" ] || continue
+    is_excluded "$FILE" && continue
+
+    if [ "$MODE" = "all-files" ]; then
+        if [ ! -f "$FILE" ] || [ -L "$FILE" ]; then
+            continue
+        fi
+        CONTENT="./$FILE"
+    else
+        # A staged regular file only: mode 120000 is a symlink and 160000 a
+        # submodule, neither of which has text content to check.
+        STAGE_ENTRY=$(git ls-files --stage -- ":(literal)$FILE") || die "cannot read the index entry of $FILE"
+        STAGE_MODE=${STAGE_ENTRY%% *}
+        STAGE_REST=${STAGE_ENTRY#* }
+        STAGE_OBJECT=${STAGE_REST%% *}
+        case "$STAGE_MODE" in
+            100644 | 100755) ;;
+            *) continue ;;
+        esac
+        git cat-file blob "$STAGE_OBJECT" > "$STAGED_COPY" || die "cannot read the staged copy of $FILE"
+        CONTENT="$STAGED_COPY"
+    fi
+
+    # Most files hold no dash, so they are passed over before the NUL check.
+    grep -qF -e "$EM_DASH" -e "$EN_DASH" -- "$CONTENT" || continue
+
+    # Binary, as the pull request action decides it: a NUL byte anywhere.
+    NUL_COUNT=$(tr -cd '\000' < "$CONTENT" | wc -c | tr -d ' ')
+    [ "$NUL_COUNT" = "0" ] || continue
+
+    STOP_LINE=$(released_heading_line "$FILE" "$CONTENT") || die "cannot read $FILE"
+
+    if [ "$MODE" = "all-files" ]; then
+        LINES=$(whole_file_dash_lines "$CONTENT" "$STOP_LINE") || die "cannot read $FILE"
+    else
+        LINES=$(added_dash_lines "$FILE" "$STOP_LINE") || die "cannot diff $FILE"
+    fi
+
+    for LINE in $LINES; do
+        printf '%s:%s\n' "$FILE" "$LINE" >> "$VIOLATIONS"
+    done
+done < "$FILE_LIST"
+
+if [ ! -s "$VIOLATIONS" ]; then
+    exit 0
+fi
+
+COUNT=$(wc -l < "$VIOLATIONS" | tr -d ' ')
+printf '\n\033[31m\342\234\227\033[0m %s\n' "Found $COUNT em or en dash(es); replace each with plain ASCII punctuation:" >&2
+sed 's/^/  /' "$VIOLATIONS" >&2
+exit 1
