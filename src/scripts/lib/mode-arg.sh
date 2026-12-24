@@ -1,7 +1,8 @@
 #! /bin/sh
 # Shared helper sourced by check-changelog, buildtest, run-bats,
-# clean-package-lock-registry, check-ascii-filenames and
-# check-lowercase-extensions (and by hooks/pre-commit itself). Not intended
+# clean-package-lock-registry, check-ascii-filenames,
+# check-lowercase-extensions and check-no-em-dashes (and by hooks/pre-commit
+# itself). Not intended
 # to be run directly. Depends on the caller already defining die().
 #
 # Implements the shared `[--all-files]` convention: a script that derives its
@@ -76,4 +77,19 @@ git_change_name_status() {
     else
         git -C "$_mode_arg_repo_root" diff --name-status --no-renames -z "$1" "$2" --
     fi
+}
+
+# Prints the staged change to the repo-root-relative <file> as a patch with
+# no context lines, so each "+" line after a hunk header is a line the commit
+# adds, numbered from the header's "+start". The name is matched literally,
+# never as a glob. Text is diffed whatever git or .gitattributes would call
+# binary, and no textconv, external diff or colour applies, so the patch is
+# the raw staged bytes. --no-renames diffs a renamed file as a deletion plus
+# an addition, so every line of it counts as added under its new name.
+#
+# Independent of MODE: there is no change to diff in all-files mode.
+git_staged_file_patch() {
+    _mode_arg_repo_root=$(git rev-parse --show-toplevel) || return 1
+    git -C "$_mode_arg_repo_root" diff --cached --no-renames --unified=0 --text \
+        --no-color --no-ext-diff --no-textconv -- ":(literal)$1"
 }

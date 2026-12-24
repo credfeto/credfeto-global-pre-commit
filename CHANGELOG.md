@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Security
 - Pin GitHub Actions uses: references to commit SHA instead of tag (#193)
 ### Added
+- Pre-commit rejects em and en dashes in added lines, matching the pr-lint no-em-dashes check #413
 - buildtest skips benchmark tests for AI agent commits (CLAUDECODE=1), leaving them to CI (#311)
 - Pre-commit fails if a benchmark project isn't named *.Benchmark.Tests or uses another namespace #294
 - Add acceptance tests for check-merge-conflict hook covering pass and fail cases (#67)

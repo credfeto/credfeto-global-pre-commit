@@ -626,6 +626,10 @@ info "Checking for file extensions that are not lower case..."
 sh "$SCRIPTS_DIR/check-lowercase-extensions" $MODE_ARG \
     || die "file extensions must be lower case; rename the files, or add an extension that legitimately needs upper case, in its exact case, to ALLOWED_EXTENSIONS in check-lowercase-extensions"
 
+info "Checking for em and en dashes..."
+# shellcheck disable=SC2086  # MODE_ARG is a single flag or empty; word-splitting is intentional.
+sh "$SCRIPTS_DIR/check-no-em-dashes" $MODE_ARG || die "em dashes (U+2014) and en dashes (U+2013) are not allowed; replace each one listed with plain ASCII punctuation"
+
 info "Checking for ignored files..."
 timed_step check-ignored-files sh "$SCRIPTS_DIR/check-ignored-files" || die "ignored files found in tracking"
 
