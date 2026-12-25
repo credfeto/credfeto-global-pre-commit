@@ -514,11 +514,14 @@ EOF
 fi
 
 # ── Template-only files: block .ai-instructions and ai/global/ in non-template repos ──
-# NOTE: is_protected_everywhere_file() above now also unconditionally blocks
-# .ai-instructions and ai/global/*.md in EVERY repo, including the 3 exempted
-# below (issue #186 follow-up), so this exemption no longer has any effect
-# for those two patterns; it remains meaningful only for a hypothetical
-# non-.md file under ai/global/.
+# NOTE: the linter config guard above (is_protected_everywhere_file) already
+# rejects .ai-instructions and ai/global/*.md in every repo unless the file is
+# exempt there (issue #186 follow-up), so only these staged paths get this far:
+#   - a .ai-instructions or ai/global/*.md file whose already-committed HEAD
+#     content declares "# Maintain in repo: <this repo>"
+#     (is_maintained_by_current_repo);
+#   - those two in cs-template, which is_explicitly_whitelisted lets through;
+#   - any non-.md file under ai/global/, which that guard does not list.
 # .ai-instructions and ai/global/ may only be changed in cs-template,
 # funfair-server-template, or funfair-treasury-reporting.
 if [ "$REPO_ROOT" != "$HOOKS_REPO_DIR" ]; then
