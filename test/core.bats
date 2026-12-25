@@ -861,14 +861,18 @@ assert_workflow_named_allowed() {
     [ "${status}" -eq 1 ]
 }
 
-@test "staging .gitleaks (no extension) in non-hooks repo is rejected (was a pre-existing naming bug)" {
+@test "staging .gitleaks.toml in non-hooks repo is rejected" {
+    assert_linter_config_rejected .gitleaks.toml
+}
+
+@test "staging .gitleaks (no extension) in non-hooks repo is allowed" {
     local T
-    T="$(make_repo feature/gitleaks-nonhooks-test)"
+    T="$(make_repo feature/gitleaks-no-extension-test)"
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf '[allowlist]\n' > "${T}/.gitleaks"
     git -C "${T}" add .pre-commit-config.yaml .gitleaks
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
 }
 
 @test "staging zizmor.yml in non-hooks repo is rejected" {
