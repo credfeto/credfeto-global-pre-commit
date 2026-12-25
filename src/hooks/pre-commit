@@ -280,8 +280,10 @@ is_maintained_by_current_repo() {
 # it is the canonical source both are authored in and distributed from.
 # funfair-server-template and funfair-treasury-reporting only ever receive
 # them via the sync, never author them, so they are deliberately not
-# whitelisted here and stay blocked, unlike the old template-only guard's
-# exemption for all three.
+# whitelisted here. There the linter config guard still blocks them unless
+# the file's HEAD content declares "# Maintain in repo: <that repo>"
+# (is_maintained_by_current_repo). The template-only guard further down
+# exempts all three repos, so it does not block them in either case.
 #
 # CONTRIBUTING.md (at any depth) is likewise whitelisted for cs-template only.
 # It is Markdown, so it cannot carry a "# Maintain in repo:" comment.
