@@ -179,11 +179,8 @@ is_protected_everywhere_file() {
         .stylelintrc | .stylelintrc.json | .stylelintrc.yml | .stylelintrc.yaml) return 0 ;;
         .hadolint.yml | .hadolint.yaml) return 0 ;;
         .editorconfig-checker.json) return 0 ;;
-        # .gitleaks (no extension) is the real filename in use (confirmed
-        # against funfair-server-template); .gitleaks.toml kept in case it's
-        # used elsewhere -- neither was actually being matched before (issue
-        # #186 follow-up: this bug predates the regex-to-case-arm refactor).
-        .gitleaks | .gitleaks.toml) return 0 ;;
+        # .gitleaks.toml is the config file gitleaks reads.
+        .gitleaks.toml) return 0 ;;
         .gitattributes) return 0 ;;
         .golangci.yml | .golangci.yaml | .golangci.json | .golangci.toml) return 0 ;;
         .groovylintrc | .groovylintrc.json | .groovylintrc.yml | .groovylintrc.yaml) return 0 ;;
@@ -216,7 +213,7 @@ is_protected_everywhere_file() {
         # .yamllint.yml is the real filename in use (confirmed against
         # funfair-server-template); .yamllint and .yamllint.yaml are the other
         # names yamllint reads. .yaml-lint.yml kept in case it's used
-        # elsewhere -- same pre-existing naming bug as .gitleaks above.
+        # elsewhere.
         .yamllint | .yamllint.yml | .yamllint.yaml | .yaml-lint.yml) return 0 ;;
         pre-release.rule-settings.json) return 0 ;;
         release.rule-settings.json) return 0 ;;
