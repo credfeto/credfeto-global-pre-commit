@@ -101,15 +101,21 @@ assert_workflow_named_allowed() {
 
 # ── ignored file guard ────────────────────────────────────────────────────────
 
+# The ignore rule lives in a nested .gitignore: the linter config guard
+# rejects any change to the root .gitignore before this guard runs.
 @test "ignored tracked file is rejected" {
     local T
     T="$(make_repo feature/ignored-file-test)"
-    printf '*.secret\n' > "${T}/.gitignore"
-    printf 'password=hunter2\n' > "${T}/config.secret"
-    git -C "${T}" add .gitignore
-    git -C "${T}" add -f config.secret
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/src"
+    printf '*.secret\n' > "${T}/src/.gitignore"
+    printf 'password=hunter2\n' > "${T}/src/config.secret"
+    git -C "${T}" add .pre-commit-config.yaml src/.gitignore
+    git -C "${T}" add -f src/config.secret
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Ignored files found in tracking:"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n  src/config.secret\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 # ── dotnet-tools.json guard ───────────────────────────────────────────────────
@@ -243,7 +249,9 @@ assert_workflow_named_allowed() {
     [ "${status}" -eq 0 ]
 }
 
-@test "changing .ai-instructions in funfair-treasury-reporting is rejected (issue #186: protected in all repos now)" {
+# funfair-treasury-reporting is exempt from the template-only guard, so the
+# linter config guard is the only one that rejects these two changes.
+@test "changing .ai-instructions in funfair-treasury-reporting is rejected by the linter config guard (issue #186: protected in all repos now)" {
     local T
     T="$(make_repo feature/template-only-treasury-test)"
     git -C "${T}" remote add origin "git@github.com:funfair-tech/funfair-treasury-reporting.git"
@@ -251,10 +259,12 @@ assert_workflow_named_allowed() {
     printf '# instructions\n' > "${T}/.ai-instructions"
     git -C "${T}" add .pre-commit-config.yaml .ai-instructions
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n  .ai-instructions\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
-@test "changing ai/global/ in funfair-treasury-reporting is rejected (issue #186: protected in all repos now)" {
+@test "changing ai/global/ in funfair-treasury-reporting is rejected by the linter config guard (issue #186: protected in all repos now)" {
     local T
     T="$(make_repo feature/template-only-treasury-global-test)"
     git -C "${T}" remote add origin "git@github.com:funfair-tech/funfair-treasury-reporting.git"
@@ -263,7 +273,9 @@ assert_workflow_named_allowed() {
     printf '# global\n' > "${T}/ai/global/test.md"
     git -C "${T}" add .pre-commit-config.yaml ai/global/test.md
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n  ai/global/test.md\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 # ── linter/style config protection (all repos) ───────────────────────────────
@@ -650,14 +662,16 @@ assert_workflow_named_allowed() {
     [ "${status}" -eq 1 ]
 }
 
-@test "staging CONTRIBUTING.md in hooks repo is rejected" {
+@test "staging CONTRIBUTING.md in hooks repo is rejected by the linter config guard" {
     local T
     T="$(make_repo feature/contributing-hooks-test)"
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf '# Contributing\n' > "${T}/CONTRIBUTING.md"
     git -C "${T}" add .pre-commit-config.yaml CONTRIBUTING.md
     run_hook_as_hooks_repo "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n  CONTRIBUTING.md\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "staging root CONTRIBUTING.md in cs-template passes (whitelisted)" {
@@ -694,14 +708,16 @@ assert_workflow_named_allowed() {
     [ "${status}" -eq 1 ]
 }
 
-@test "staging root .gitignore in hooks repo is rejected" {
+@test "staging root .gitignore in hooks repo is rejected by the linter config guard" {
     local T
     T="$(make_repo feature/root-gitignore-hooks-test)"
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf 'bin/\nobj/\n' > "${T}/.gitignore"
     git -C "${T}" add .pre-commit-config.yaml .gitignore
     run_hook_as_hooks_repo "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n  .gitignore\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 # ── maintain-in-repo ownership (workflow/action files) ───────────────────────
