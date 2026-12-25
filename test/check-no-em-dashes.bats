@@ -24,6 +24,7 @@ run_check() {
         _env+=("$1")
         shift
     done
+    # shellcheck disable=SC2016 # intentionally literal; expanded by the inner sh, not here
     run env "${_env[@]}" sh -c 'cd "$1" && shift && sh "$@"' _ "${_cwd}" "${CHECK_NO_EM_DASHES}" "$@"
 }
 
@@ -51,6 +52,35 @@ make_empty_config_repo() {
     printf 'repos: []\n' > "${_t}/.pre-commit-config.yaml"
     commit_without_hooks "${_t}" .pre-commit-config.yaml > /dev/null
     printf '%s' "${_t}"
+}
+
+# The locale helpers below read bats' ${status} and ${output} after their own
+# run_check, so they are defined before the first @test. shellcheck treats
+# each @test as a subshell that assigns them, so a helper defined after any
+# @test is reported as SC2030/SC2031.
+
+# check_finds_dashes_in_locale <NAME=value>...
+# Runs both modes with the given locale settings on the same fixture and
+# fails unless each finds the em dash and the en dash.
+check_finds_dashes_in_locale() {
+    local T
+    T="$(make_repo feature/dashes-locale)"
+    printf 'old %s\n' "${EM}" > "${T}/committed.md"
+    commit_without_hooks "${T}" committed.md > /dev/null
+    printf 'new %s\nand %s\n' "${EM}" "${EN}" > "${T}/staged.md"
+    git -C "${T}" add -- staged.md
+    run_check "${T}" "$@"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    expect_violations "${output}" staged.md:1 staged.md:2
+    run_check "${T}" "$@" --all-files
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    expect_violations "${output}" committed.md:1 staged.md:1 staged.md:2
+}
+
+# require_locale <name>
+# Skips the test unless the system has the named locale installed.
+require_locale() {
+    locale -a 2> /dev/null | sed 's/utf8$/UTF-8/' | grep -qxF "$1" || skip "locale $1 is not installed"
 }
 
 # ── src/scripts/check-no-em-dashes: commit mode ──────────────────────────────
@@ -306,30 +336,6 @@ make_empty_config_repo() {
 }
 
 # ── Locale independence ──────────────────────────────────────────────────────
-
-# check_finds_dashes_in_locale <NAME=value>...
-# Runs both modes with the given locale settings on the same fixture and
-# fails unless each finds the em dash and the en dash.
-check_finds_dashes_in_locale() {
-    local T
-    T="$(make_repo feature/dashes-locale)"
-    printf 'old %s\n' "${EM}" > "${T}/committed.md"
-    commit_without_hooks "${T}" committed.md > /dev/null
-    printf 'new %s\nand %s\n' "${EM}" "${EN}" > "${T}/staged.md"
-    git -C "${T}" add -- staged.md
-    run_check "${T}" "$@"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    expect_violations "${output}" staged.md:1 staged.md:2
-    run_check "${T}" "$@" --all-files
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    expect_violations "${output}" committed.md:1 staged.md:1 staged.md:2
-}
-
-# require_locale <name>
-# Skips the test unless the system has the named locale installed.
-require_locale() {
-    locale -a 2> /dev/null | sed 's/utf8$/UTF-8/' | grep -qxF "$1" || skip "locale $1 is not installed"
-}
 
 @test "check-no-em-dashes finds dashes under LC_ALL=C" {
     check_finds_dashes_in_locale LC_ALL=C LANG=C
