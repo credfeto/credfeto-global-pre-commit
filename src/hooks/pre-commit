@@ -280,8 +280,10 @@ is_maintained_by_current_repo() {
 # it is the canonical source both are authored in and distributed from.
 # funfair-server-template and funfair-treasury-reporting only ever receive
 # them via the sync, never author them, so they are deliberately not
-# whitelisted here and stay blocked, unlike the old template-only guard's
-# exemption for all three.
+# whitelisted here. There the linter config guard still blocks them unless
+# the file's HEAD content declares "# Maintain in repo: <that repo>"
+# (is_maintained_by_current_repo). The template-only guard further down
+# exempts all three repos, so it does not block them in either case.
 #
 # CONTRIBUTING.md (at any depth) is likewise whitelisted for cs-template only.
 # It is Markdown, so it cannot carry a "# Maintain in repo:" comment.
@@ -397,6 +399,18 @@ if [ "$MODE" = "commit" ] && ! is_amend; then
     [ -z "$ALL_STAGED" ] && die "nothing is staged; commit would be empty"
 fi
 
+# die_with_files <files> <heading> <message>
+# Does nothing when <files> (one name per line) is empty; otherwise prints
+# <heading> and the names, indented and sorted, then dies with <message>.
+# Blank lines are dropped, so a list built with a trailing newline prints the
+# same as one without.
+die_with_files() {
+    [ -n "$1" ] || return 0
+    printf '\n\033[31m✗\033[0m %s\n' "$2" >&2
+    printf '%s\n' "$1" | sed -e '/^$/d' -e 's/^/  /' | sort -u >&2
+    die "$3"
+}
+
 # Block staged additions, changes, OR deletions of linter/style config files in
 # ALL repos.  These files define conformance rules and must not be modified or
 # removed to silence linter errors; fix the underlying issue instead.
@@ -419,11 +433,9 @@ while IFS= read -r f; do
 done <<EOF
 $ALL_STAGED
 EOF
-if [ -n "$LINTER_CONFIG_CHANGES" ]; then
-    printf '\n\033[31m✗\033[0m %s\n' "Linter/style config files cannot be added, changed, or deleted:" >&2
-    printf '%s' "$LINTER_CONFIG_CHANGES" | sed 's/^/  /' | sort -u >&2
-    die "remove linter config file changes from this commit"
-fi
+die_with_files "$LINTER_CONFIG_CHANGES" \
+    "Linter/style config files cannot be added, changed, or deleted:" \
+    "remove linter config file changes from this commit"
 
 # Block staged additions, changes, OR deletions of workflow/action files
 # maintained in another repo. See is_maintained_elsewhere above. Checked
@@ -437,11 +449,9 @@ while IFS= read -r f; do
 done <<EOF
 $ALL_STAGED
 EOF
-if [ -n "$MAINTAIN_VIOLATIONS" ]; then
-    printf '\n\033[31m✗\033[0m %s\n' "Workflow/action files maintained in another repo cannot be added, changed, or deleted:" >&2
-    printf '%s' "$MAINTAIN_VIOLATIONS" | sed 's/^/  /' | sort -u >&2
-    die "remove changes to files maintained in another repo from this commit"
-fi
+die_with_files "$MAINTAIN_VIOLATIONS" \
+    "Workflow/action files maintained in another repo cannot be added, changed, or deleted:" \
+    "remove changes to files maintained in another repo from this commit"
 
 # Only look at staged files, excluding deletions (lower-casing a diff-filter
 # letter excludes it, per git-diff(1)). Deliberately
@@ -500,19 +510,20 @@ if [ "$REPO_ROOT" = "$HOOKS_REPO_DIR" ]; then
     done <<EOF
 $ALL_STAGED
 EOF
-    if [ -n "$PROTECTED_CHANGES" ]; then
-        printf '\n\033[31m✗\033[0m %s\n' "Protected files cannot be added or changed:" >&2
-        printf '%s' "$PROTECTED_CHANGES" | sed 's/^/  /' | sort -u >&2
-        die "remove protected file changes from this commit"
-    fi
+    die_with_files "$PROTECTED_CHANGES" \
+        "Protected files cannot be added or changed:" \
+        "remove protected file changes from this commit"
 fi
 
 # ── Template-only files: block .ai-instructions and ai/global/ in non-template repos ──
-# NOTE: is_protected_everywhere_file() above now also unconditionally blocks
-# .ai-instructions and ai/global/*.md in EVERY repo, including the 3 exempted
-# below (issue #186 follow-up), so this exemption no longer has any effect
-# for those two patterns; it remains meaningful only for a hypothetical
-# non-.md file under ai/global/.
+# NOTE: the linter config guard above (is_protected_everywhere_file) already
+# rejects .ai-instructions and ai/global/*.md in every repo unless the file is
+# exempt there (issue #186 follow-up), so only these staged paths get this far:
+#   - a .ai-instructions or ai/global/*.md file whose already-committed HEAD
+#     content declares "# Maintain in repo: <this repo>"
+#     (is_maintained_by_current_repo);
+#   - those two in cs-template, which is_explicitly_whitelisted lets through;
+#   - any non-.md file under ai/global/, which that guard does not list.
 # .ai-instructions and ai/global/ may only be changed in cs-template,
 # funfair-server-template, or funfair-treasury-reporting.
 if [ "$REPO_ROOT" != "$HOOKS_REPO_DIR" ]; then
@@ -522,11 +533,9 @@ if [ "$REPO_ROOT" != "$HOOKS_REPO_DIR" ]; then
         *)
             TEMPLATE_ONLY_CHANGES=$(printf '%s\n' "$ALL_STAGED" \
                 | grep -E '(^|/)\.ai-instructions$|^ai/global/' || true)
-            if [ -n "$TEMPLATE_ONLY_CHANGES" ]; then
-                printf '\n\033[31m✗\033[0m %s\n' "Template-only files cannot be changed in this repository:" >&2
-                printf '%s\n' "$TEMPLATE_ONLY_CHANGES" | sed 's/^/  /' | sort -u >&2
-                die ".ai-instructions and ai/global/ may only be changed in cs-template, funfair-server-template, or funfair-treasury-reporting"
-            fi
+            die_with_files "$TEMPLATE_ONLY_CHANGES" \
+                "Template-only files cannot be changed in this repository:" \
+                ".ai-instructions and ai/global/ may only be changed in cs-template, funfair-server-template, or funfair-treasury-reporting"
             ;;
     esac
 fi
@@ -624,7 +633,7 @@ sh "$SCRIPTS_DIR/check-ascii-filenames" $MODE_ARG || die "file names must be ASC
 info "Checking for file extensions that are not lower case..."
 # shellcheck disable=SC2086  # MODE_ARG is a single flag or empty; word-splitting is intentional.
 sh "$SCRIPTS_DIR/check-lowercase-extensions" $MODE_ARG \
-    || die "file extensions must be lower case; rename the files, or add an extension that legitimately needs upper case, in its exact case, to ALLOWED_EXTENSIONS in check-lowercase-extensions"
+    || die "file extensions must be lower case, and an extension listed in ALLOWED_EXTENSIONS in check-lowercase-extensions must use its listed spelling; rename the files, or add an extension that legitimately needs upper case, in its required spelling, to ALLOWED_EXTENSIONS"
 
 info "Checking for em and en dashes..."
 # shellcheck disable=SC2086  # MODE_ARG is a single flag or empty; word-splitting is intentional.
