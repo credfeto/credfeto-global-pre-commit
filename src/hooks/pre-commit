@@ -827,9 +827,21 @@ fi
 # ── 7. CloudFormation: cfn-lint on changed templates ─────────────────────────
 if [ "$HAS_CFNLINT" -eq 1 ]; then
     # printf, not echo, for the reason given above check_files_match.
+    # A template is a file with AWSTemplateFormatVersion as a top-level key,
+    # not one that merely mentions the name (in a comment, a string or a
+    # script body): in YAML the key starts at column 0 (optionally quoted),
+    # in JSON it is a quoted key followed by a colon. A .template file may be
+    # either, so it matches either form.
+    CFN_YAML_KEY='^["'"'"']?AWSTemplateFormatVersion["'"'"']?[[:space:]]*:'
+    CFN_JSON_KEY='"AWSTemplateFormatVersion"[[:space:]]*:'
     CFN_FILES=$(printf '%s\n' "$CHECK_FILES" | grep -E '\.(yaml|yml|json|template)$' \
         | while IFS= read -r f; do
-            grep -q -e "AWSTemplateFormatVersion" -- "$f" 2>/dev/null && printf '%s\n' "$f"
+            case "$f" in
+                *.json) set -- -e "$CFN_JSON_KEY" ;;
+                *.template) set -- -e "$CFN_YAML_KEY" -e "$CFN_JSON_KEY" ;;
+                *) set -- -e "$CFN_YAML_KEY" ;;
+            esac
+            grep -qE "$@" -- "$f" 2>/dev/null && printf '%s\n' "$f"
           done)
     if [ -n "$CFN_FILES" ]; then
         info "Detected CloudFormation changes: running cfn-lint..."
