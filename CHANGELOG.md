@@ -202,7 +202,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Pre-commit hook protects .yml/.yaml/.json/.toml and extensionless spellings of linter configs (#387)
 - run-bats: searches ignore submodule.recurse; a failed grep warns and runs the full suite (#328)
 - Workflows tag required jobs `@@required: merge`, so branch-protection sync runs again
-- CloudFormation detection only matches files with a top-level AWSTemplateFormatVersion key
+- CloudFormation detection only matches files with a top-level AWSTemplateFormatVersion key (#395)
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
