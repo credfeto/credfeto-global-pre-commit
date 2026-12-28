@@ -221,17 +221,47 @@ require_tools() {
     done
 }
 
+# is_firejail_shim <path>
+# Succeeds when <path> is a link to firejail, as firecfg installs in
+# /usr/local/bin to run a program sandboxed under its own name.
+is_firejail_shim() {
+    [[ "$(readlink -f "$1")" == */firejail ]]
+}
+
 # link_host_tool <tool> <dir>
 # Symlinks the host's <tool> into <dir>, so a test PATH limited to fakes can
 # still run it. Fails naming the tool when the host has none, rather than
 # leaving a dangling link that surfaces later as a misleading
 # command-not-found.
+# A firejail shim looks the real program up by name on the PATH it is run with,
+# where a fakes-only PATH holds only the shim, so <dir> gets a wrapper that runs
+# the shim with a directory holding just the real program added to PATH. The
+# host's PATH is not used, because a shimmed env or sh would pass it on to the
+# commands it runs.
 link_host_tool() {
-    local _real
-    _real="$(type -P "$1")" \
+    local _host_tool _candidate _real="" _real_dir
+    _host_tool="$(type -P "$1")" \
         || fail_test "link_host_tool: host tool '$1' not found on PATH" \
         || return 1
-    ln -s "${_real}" "$2/$1"
+    if ! is_firejail_shim "${_host_tool}"; then
+        ln -s "${_host_tool}" "$2/$1"
+        return
+    fi
+    while IFS= read -r _candidate; do
+        if ! is_firejail_shim "${_candidate}"; then
+            _real="${_candidate}"
+            break
+        fi
+    done < <(type -aP "$1")
+    [ -n "${_real}" ] \
+        || fail_test "link_host_tool: host tool '$1' is a firejail shim with no real program on PATH" \
+        || return 1
+    _real_dir="${BATS_TEST_TMPDIR}/firejailed-tools/$1"
+    mkdir -p "${_real_dir}"
+    ln -sf "${_real}" "${_real_dir}/$1"
+    write_tool "$2" "$1" "PATH='${_real_dir}':\"\${PATH}\"
+export PATH
+exec '${_host_tool}' \"\$@\""
 }
 
 # write_tool <dir> <command> [body]
