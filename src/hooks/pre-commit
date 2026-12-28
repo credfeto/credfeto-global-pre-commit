@@ -263,8 +263,12 @@ head_maintain_owner() {
 # Returns 0 if $1 is a file whose "# Maintain in repo:" owner line must be
 # ignored, because only is_explicitly_whitelisted decides which repo may change
 # it. Without this, any repo could edit its copy once the owner line names it.
+# Each arm covers every path is_protected_everywhere_file matches for that
+# file, at any depth where it does, even if the whitelist covers fewer.
 is_owner_line_ignored() {
     case "$1" in
+        ai/global/*.md) return 0 ;;
+        .ai-instructions | */.ai-instructions) return 0 ;;
         CONTRIBUTING.md | */CONTRIBUTING.md) return 0 ;;
     esac
     return 1
@@ -285,18 +289,19 @@ is_maintained_by_current_repo() {
 # Returns 0 if $1 is explicitly whitelisted for the current repo, for a
 # reason other than a Maintain-in-repo comment (issue #186 follow-up).
 #
-# ai/global/*.md and .ai-instructions are whitelisted for cs-template only:
-# it is the canonical source both are authored in and distributed from.
+# ai/global/*.md and the root .ai-instructions are whitelisted for cs-template
+# only: it is the canonical source both are authored in and distributed from.
 # funfair-server-template and funfair-treasury-reporting only ever receive
 # them via the sync, never author them, so they are deliberately not
-# whitelisted here. There the linter config guard still blocks them unless
-# the file's HEAD content declares "# Maintain in repo: <that repo>"
-# (is_maintained_by_current_repo). The template-only guard further down
-# exempts all three repos, so it does not block them in either case.
+# whitelisted here. The template-only guard further down exempts those two
+# repos, so there the linter config guard is the only one that blocks them.
+# A nested .ai-instructions is not whitelisted, so it is blocked in every repo.
 #
 # CONTRIBUTING.md (at any depth) is likewise whitelisted for cs-template only.
-# A "# Maintain in repo:" line in it has no effect (is_owner_line_ignored), so
-# every other repo stays blocked whatever the file contains.
+#
+# A "# Maintain in repo:" line in any of these files has no effect
+# (is_owner_line_ignored), so every other repo stays blocked whatever the file
+# contains.
 is_explicitly_whitelisted() {
     case "$1" in
         ai/global/*.md | .ai-instructions) [ "$CURRENT_REPO_NAME" = "cs-template" ] ;;
@@ -528,15 +533,13 @@ fi
 
 # ── Template-only files: block .ai-instructions and ai/global/ in non-template repos ──
 # NOTE: the linter config guard above (is_protected_everywhere_file) already
-# rejects .ai-instructions and ai/global/*.md in every repo unless the file is
-# exempt there (issue #186 follow-up), so only these staged paths get this far:
-#   - a .ai-instructions or ai/global/*.md file whose already-committed HEAD
-#     content declares "# Maintain in repo: <this repo>"
-#     (is_maintained_by_current_repo);
-#   - those two in cs-template, which is_explicitly_whitelisted lets through;
-#   - any non-.md file under ai/global/, which that guard does not list.
-# .ai-instructions and ai/global/ may only be changed in cs-template,
-# funfair-server-template, or funfair-treasury-reporting.
+# rejects .ai-instructions and ai/global/*.md in every repo but cs-template,
+# where is_explicitly_whitelisted lets them through and this guard does not
+# apply. An owner line does not exempt them (is_owner_line_ignored). So the
+# only staged paths this guard ever rejects are non-.md files under
+# ai/global/, which the linter config guard does not list. Those may only be
+# changed in cs-template, funfair-server-template, or
+# funfair-treasury-reporting.
 if [ "$REPO_ROOT" != "$HOOKS_REPO_DIR" ]; then
     case "$CURRENT_REPO_NAME" in
         cs-template|funfair-server-template|funfair-treasury-reporting)
