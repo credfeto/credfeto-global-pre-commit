@@ -260,13 +260,25 @@ head_maintain_owner() {
         | tr -d '[:space:]'
 }
 
+# Returns 0 if $1 is a file whose "# Maintain in repo:" owner line must be
+# ignored, because only is_explicitly_whitelisted decides which repo may change
+# it. Without this, any repo could edit its copy once the owner line names it.
+is_owner_line_ignored() {
+    case "$1" in
+        CONTRIBUTING.md | */CONTRIBUTING.md) return 0 ;;
+    esac
+    return 1
+}
+
 # Returns 0 if $1's already-committed HEAD content declares the CURRENT repo
 # as its owner. Used to exempt a file from is_protected_everywhere_file's
 # blanket block when this repo is the one actually responsible for
 # maintaining it (issue #186 follow-up); it has no effect on a file that never
-# carries the comment, which stays unconditionally blocked as before.
+# carries the comment, which stays unconditionally blocked as before, or on a
+# file is_owner_line_ignored lists.
 is_maintained_by_current_repo() {
     [ -n "$CURRENT_REPO_NAME" ] || return 1
+    is_owner_line_ignored "$1" && return 1
     [ "$(head_maintain_owner "$1")" = "$CURRENT_REPO_NAME" ]
 }
 
@@ -283,7 +295,8 @@ is_maintained_by_current_repo() {
 # exempts all three repos, so it does not block them in either case.
 #
 # CONTRIBUTING.md (at any depth) is likewise whitelisted for cs-template only.
-# It is Markdown, so it cannot carry a "# Maintain in repo:" comment.
+# A "# Maintain in repo:" line in it has no effect (is_owner_line_ignored), so
+# every other repo stays blocked whatever the file contains.
 is_explicitly_whitelisted() {
     case "$1" in
         ai/global/*.md | .ai-instructions) [ "$CURRENT_REPO_NAME" = "cs-template" ] ;;
@@ -414,7 +427,8 @@ die_with_files() {
 # Checked here, before the STAGED early-exit, so that a commit consisting solely
 # of a deletion of a protected file is also caught. See is_protected_everywhere_file
 # above for the actual list of protected files (issue #186). A file this repo
-# is the declared "Maintain in repo:" owner of (is_maintained_by_current_repo),
+# is the declared "Maintain in repo:" owner of (is_maintained_by_current_repo,
+# which ignores the line in the files is_owner_line_ignored lists),
 # or is explicitly whitelisted for (is_explicitly_whitelisted), is exempted --
 # has no effect on the many entries below that never carry that comment or a
 # whitelist entry, which stay unconditionally blocked.
