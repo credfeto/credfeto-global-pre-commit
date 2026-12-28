@@ -26,6 +26,20 @@ assert_linter_config_rejected() {
     [[ "${output}" == *"  $1"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
+# Commits $2 (a Markdown file path relative to the repo root; any parent
+# directory is created) to the repo $1 with an owner line naming the credfeto
+# repo $3, sets $3 as the origin remote, then stages an edit to the file.
+stage_owner_declared_markdown_edit() {
+    git -C "$1" remote add origin "git@github.com:credfeto/$3.git"
+    printf 'repos: []\n' > "$1/.pre-commit-config.yaml"
+    git -C "$1" add .pre-commit-config.yaml
+    mkdir -p "$1/$(dirname "$2")"
+    printf '# Maintain in repo: %s\n' "$3" > "$1/$2"
+    commit_without_hooks "$1" "$2"
+    printf '# Maintain in repo: %s\n\nEdited\n' "$3" > "$1/$2"
+    git -C "$1" add "$2"
+}
+
 # Stages a new workflow file .github/workflows/$1 (a file name that is also a
 # protected tool config name at the repo root or in .github/, such as
 # zizmor.yml) on a fresh non-template repo on a feature branch and asserts the
@@ -695,6 +709,34 @@ assert_workflow_named_allowed() {
     git -C "${T}" add .pre-commit-config.yaml .github/CONTRIBUTING.md
     run_hook "${T}"
     [ "${status}" -eq 0 ]
+}
+
+@test "editing a root CONTRIBUTING.md that declares this non-cs-template repo as its owner is rejected" {
+    local T
+    T="$(make_repo feature/owned-root-contributing-test)"
+    stage_owner_declared_markdown_edit "${T}" CONTRIBUTING.md some-service
+    run_hook "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n  CONTRIBUTING.md\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+}
+
+@test "editing a nested CONTRIBUTING.md that declares this non-cs-template repo as its owner is rejected" {
+    local T
+    T="$(make_repo feature/owned-nested-contributing-test)"
+    stage_owner_declared_markdown_edit "${T}" .github/CONTRIBUTING.md some-service
+    run_hook "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n  .github/CONTRIBUTING.md\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+}
+
+@test "editing a CONTRIBUTING.md that declares cs-template as its owner is allowed in cs-template" {
+    local T
+    T="$(make_repo feature/owned-contributing-cs-template-test)"
+    stage_owner_declared_markdown_edit "${T}" CONTRIBUTING.md cs-template
+    run_hook "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
 }
 
 @test "staging root .gitignore in cs-template is also rejected (no template exemption; unlike .ai-instructions/ai/global, it has no cs-template-authored canonical copy to protect)" {
