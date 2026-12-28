@@ -409,7 +409,12 @@ finish_commit() {
 # extension or basename match against the quoted form ("t\303\251st.js",
 # quotes included) silently misses the file. A name containing a newline
 # still splits into two entries here; such names are not supported.
-ALL_STAGED=$(git diff --cached --name-only -z | tr '\000' '\n')
+#
+# --no-renames lists a rename as a deletion of its old name plus an addition
+# of its new one, whatever the caller's diff.renames says. Rename detection
+# would list only the new name, so the guards below would never see a
+# protected file being renamed away.
+ALL_STAGED=$(git diff --cached --name-only --no-renames -z | tr '\000' '\n')
 if [ "$MODE" = "commit" ] && ! is_amend; then
     [ -z "$ALL_STAGED" ] && die "nothing is staged; commit would be empty"
 fi
