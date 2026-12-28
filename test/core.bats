@@ -26,10 +26,10 @@ assert_linter_config_rejected() {
     [[ "${output}" == *"  $1"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
-# Commits $2 (a Markdown file path relative to the repo root; any parent
+# Commits $2 (a file path relative to the repo root; any parent
 # directory is created) to the repo $1 with an owner line naming the credfeto
 # repo $3, sets $3 as the origin remote, then stages an edit to the file.
-stage_owner_declared_markdown_edit() {
+stage_owner_declared_edit() {
     git -C "$1" remote add origin "git@github.com:credfeto/$3.git"
     printf 'repos: []\n' > "$1/.pre-commit-config.yaml"
     git -C "$1" add .pre-commit-config.yaml
@@ -38,6 +38,29 @@ stage_owner_declared_markdown_edit() {
     commit_without_hooks "$1" "$2"
     printf '# Maintain in repo: %s\n\nEdited\n' "$3" > "$1/$2"
     git -C "$1" add "$2"
+}
+
+# Asserts the linter config guard rejects an edit to $1 (a file path relative to
+# the repo root) in the repo $2, even though the committed copy's owner line
+# names that repo.
+assert_owner_declared_edit_rejected() {
+    local T
+    T="$(make_repo feature/owner-declared-edit-test)"
+    stage_owner_declared_edit "${T}" "$1" "$2"
+    run_hook "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n'"  $1"$'\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+}
+
+# Asserts the hook allows an edit to $1 (a file path relative to the repo
+# root) in cs-template, when the committed copy carries an owner line.
+assert_owner_declared_edit_allowed_in_cs_template() {
+    local T
+    T="$(make_repo feature/owner-declared-cs-template-edit-test)"
+    stage_owner_declared_edit "${T}" "$1" cs-template
+    run_hook "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
 }
 
 # Stages a new workflow file .github/workflows/$1 (a file name that is also a
@@ -184,49 +207,54 @@ assert_workflow_named_allowed() {
 
 # ── template-only file protection ────────────────────────────────────────────
 
-# The linter config guard rejects .ai-instructions and ai/global/*.md before
-# the template-only guard runs, unless this repo is the file's declared
-# "Maintain in repo:" owner. These tests commit such an owner line first, so
-# the change gets past the earlier guard and the template-only guard itself
-# rejects it.
-@test "changing .ai-instructions in a non-template repo is rejected by the template-only guard" {
-    local T
-    T="$(make_repo feature/template-only-ai-instructions-test)"
-    git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
-    mkdir -p "${T}/.no-hooks"
-    git -C "${T}" config core.hooksPath "${T}/.no-hooks"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf '# Maintain in repo: some-service\n' > "${T}/.ai-instructions"
-    git -C "${T}" add .pre-commit-config.yaml .ai-instructions
-    git -C "${T}" commit --quiet -m baseline
-    printf '# Maintain in repo: some-service\n# instructions\n' > "${T}/.ai-instructions"
-    git -C "${T}" add .ai-instructions
-    run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Template-only files cannot be changed in this repository:"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  .ai-instructions\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+# The linter config guard rejects .ai-instructions and ai/global/*.md in every
+# repo but cs-template before the template-only guard runs, and an owner line
+# naming the repo does not get them past it. The template-only guard therefore
+# never sees those files, so only the non-.md test below exercises it.
+@test "editing an .ai-instructions that declares this non-template repo as its owner is rejected by the linter config guard" {
+    assert_owner_declared_edit_rejected .ai-instructions some-service
 }
 
-@test "changing ai/global/*.md in a non-template repo is rejected by the template-only guard" {
-    local T
-    T="$(make_repo feature/template-only-ai-global-test)"
-    git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
-    mkdir -p "${T}/.no-hooks" "${T}/ai/global"
-    git -C "${T}" config core.hooksPath "${T}/.no-hooks"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf '# Maintain in repo: some-service\n' > "${T}/ai/global/test.md"
-    git -C "${T}" add .pre-commit-config.yaml ai/global/test.md
-    git -C "${T}" commit --quiet -m baseline
-    printf '# Maintain in repo: some-service\n# global\n' > "${T}/ai/global/test.md"
-    git -C "${T}" add ai/global/test.md
-    run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Template-only files cannot be changed in this repository:"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  ai/global/test.md\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+@test "editing an ai/global/*.md that declares this non-template repo as its owner is rejected by the linter config guard" {
+    assert_owner_declared_edit_rejected ai/global/test.md some-service
+}
+
+# These two repos are exempt from the template-only guard, so only the linter
+# config guard protects the files there.
+@test "editing an .ai-instructions that declares funfair-server-template as its owner is rejected there" {
+    assert_owner_declared_edit_rejected .ai-instructions funfair-server-template
+}
+
+@test "editing a nested .ai-instructions that declares funfair-server-template as its owner is rejected there" {
+    assert_owner_declared_edit_rejected docs/.ai-instructions funfair-server-template
+}
+
+@test "editing an ai/global/*.md that declares funfair-server-template as its owner is rejected there" {
+    assert_owner_declared_edit_rejected ai/global/test.md funfair-server-template
+}
+
+@test "editing an .ai-instructions that declares funfair-treasury-reporting as its owner is rejected there" {
+    assert_owner_declared_edit_rejected .ai-instructions funfair-treasury-reporting
+}
+
+@test "editing a nested .ai-instructions that declares funfair-treasury-reporting as its owner is rejected there" {
+    assert_owner_declared_edit_rejected docs/.ai-instructions funfair-treasury-reporting
+}
+
+@test "editing an ai/global/*.md that declares funfair-treasury-reporting as its owner is rejected there" {
+    assert_owner_declared_edit_rejected ai/global/test.md funfair-treasury-reporting
+}
+
+@test "editing an .ai-instructions that declares cs-template as its owner is allowed in cs-template" {
+    assert_owner_declared_edit_allowed_in_cs_template .ai-instructions
+}
+
+@test "editing an ai/global/*.md that declares cs-template as its owner is allowed in cs-template" {
+    assert_owner_declared_edit_allowed_in_cs_template ai/global/test.md
 }
 
 # A non-.md file under ai/global/ is not on the linter config guard's list,
-# so it reaches the template-only guard with no owner line needed.
+# so it reaches the template-only guard.
 @test "changing a non-.md file under ai/global/ in a non-template repo is rejected by the template-only guard" {
     local T
     T="$(make_repo feature/template-only-ai-global-non-md-test)"
@@ -712,31 +740,15 @@ assert_workflow_named_allowed() {
 }
 
 @test "editing a root CONTRIBUTING.md that declares this non-cs-template repo as its owner is rejected" {
-    local T
-    T="$(make_repo feature/owned-root-contributing-test)"
-    stage_owner_declared_markdown_edit "${T}" CONTRIBUTING.md some-service
-    run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  CONTRIBUTING.md\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_owner_declared_edit_rejected CONTRIBUTING.md some-service
 }
 
 @test "editing a nested CONTRIBUTING.md that declares this non-cs-template repo as its owner is rejected" {
-    local T
-    T="$(make_repo feature/owned-nested-contributing-test)"
-    stage_owner_declared_markdown_edit "${T}" .github/CONTRIBUTING.md some-service
-    run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  .github/CONTRIBUTING.md\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_owner_declared_edit_rejected .github/CONTRIBUTING.md some-service
 }
 
 @test "editing a CONTRIBUTING.md that declares cs-template as its owner is allowed in cs-template" {
-    local T
-    T="$(make_repo feature/owned-contributing-cs-template-test)"
-    stage_owner_declared_markdown_edit "${T}" CONTRIBUTING.md cs-template
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_owner_declared_edit_allowed_in_cs_template CONTRIBUTING.md
 }
 
 @test "staging root .gitignore in cs-template is also rejected (no template exemption; unlike .ai-instructions/ai/global, it has no cs-template-authored canonical copy to protect)" {
