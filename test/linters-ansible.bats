@@ -29,7 +29,7 @@ _ansible_env_ok() {
     printf '%s\n' '---' '- name: Broken playbook' '  hosts: localhost' '  gather_facts: yes' '  tasks:' '    - name: Hello world' '      ansible.builtin.debug:' '        msg: Hello' > "${T}/broken.yml"
     git -C "${T}" add .pre-commit-config.yaml broken.yml
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by ansible-lint "${status}" "${output}"
 }
 
 @test "valid Ansible playbook passes" {

@@ -39,7 +39,7 @@ CHECK_COMPOSE_VOLUMES_CONFIG='repos:
     printf 'hello\n' > "${T}/file.txt"
     git -C "${T}" add .pre-commit-config.yaml Dockerfile file.txt
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by hadolint "${status}" "${output}"
 }
 
 @test "Dockerfile with COPY instruction passes hadolint" {
@@ -66,7 +66,7 @@ CHECK_COMPOSE_VOLUMES_CONFIG='repos:
     printf 'services:\n  app:\n    image: alpine:3.20\n    volumes:\n      - ./data:/data:r\n' > "${T}/docker-compose.yml"
     git -C "${T}" add .pre-commit-config.yaml docker-compose.yml
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-compose-volumes "${status}" "${output}"
 }
 
 @test "docker-compose.yml whose path starts with a dash and has a :r volume mode typo is rejected" {
@@ -78,7 +78,7 @@ CHECK_COMPOSE_VOLUMES_CONFIG='repos:
     printf 'services:\n  app:\n    image: alpine:3.20\n    volumes:\n      - ./data:/data:r\n' > "${T}/-x/docker-compose.yml"
     git -C "${T}" add -- .pre-commit-config.yaml -x/docker-compose.yml
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-compose-volumes "${status}" "${output}"
     [[ "${output}" == *'-x/docker-compose.yml:5: invalid volume mount mode "r"'* ]]
 }
 
