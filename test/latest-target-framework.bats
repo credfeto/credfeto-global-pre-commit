@@ -45,10 +45,12 @@ SCRIPT="${REPO_DIR}/src/scripts/latest-target-framework"
 
 @test "usage error when no csproj path is given" {
     run "${SCRIPT}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"usage: latest-target-framework <csproj-file>"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "usage error when the csproj path does not exist" {
     run "${SCRIPT}" "${BATS_TEST_TMPDIR}/does-not-exist.csproj"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"not a file: ${BATS_TEST_TMPDIR}/does-not-exist.csproj"* ]] || fail_with_run_output "${status}" "${output}" 1
 }

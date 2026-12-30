@@ -73,7 +73,8 @@ teardown() {
     printf '# test\n' > "${T}/README.md"
     git -C "${T}" add .pre-commit-config.yaml README.md
     run_hook_env "${T}" "${STUB_BIN}:${TEST_PATH}" "${FAKE_CACHE}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Hooks installation is out of date (installed: 0000111100001111, latest: 1234567890abcdef)"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "curl failure means freshness check is skipped and hook passes" {
@@ -119,5 +120,6 @@ teardown() {
     printf '# test\n' > "${T}/README.md"
     git -C "${T}" add .pre-commit-config.yaml README.md
     run_hook_env "${T}" "${STUB_BIN}:${TEST_PATH}" "${FAKE_CACHE}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Hooks installation is out of date (installed: 0000111100001111, latest: 1234567890abcdef)"* ]] || fail_with_run_output "${status}" "${output}" 1
 }

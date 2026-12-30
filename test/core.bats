@@ -55,6 +55,16 @@ assert_linter_config_guard_rejects() {
     done
 }
 
+# Runs the hook in the repo $1 and asserts the guard on files maintained in
+# another repo rejects the staged change to the workflow or action file $2 (a
+# path relative to the repo root).
+assert_maintained_elsewhere_guard_rejects() {
+    run_hook "$1"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Workflow/action files maintained in another repo cannot be added, changed, or deleted:"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n'"  $2"$'\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+}
+
 # Stages a symlink $2 (a path relative to the root of the repo $1; any parent
 # directory is created) holding the target text $3, replacing any file there.
 # The target need not exist.
@@ -131,7 +141,8 @@ assert_workflow_named_allowed() {
     local T
     T="$(make_repo)"
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"nothing is staged; commit would be empty"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "nothing staged is allowed when amending (issue #195: message-only amend of an unpushed commit)" {
@@ -158,7 +169,8 @@ assert_workflow_named_allowed() {
     printf 'hello\n' > "${T}/file.txt"
     git -C "${T}" add file.txt
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"direct commits to main are not permitted"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "commit on master branch is rejected" {
@@ -167,7 +179,8 @@ assert_workflow_named_allowed() {
     printf 'hello\n' > "${T}/file.txt"
     git -C "${T}" add file.txt
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"direct commits to master are not permitted"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 # ── merge commit guard ────────────────────────────────────────────────────────
@@ -179,7 +192,8 @@ assert_workflow_named_allowed() {
     git -C "${T}" add file.txt
     printf 'deadbeef1234\n' > "${T}/.git/MERGE_HEAD"
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"merge commits are not allowed"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 # ── ignored file guard ────────────────────────────────────────────────────────
@@ -212,7 +226,9 @@ assert_workflow_named_allowed() {
     printf '{}\n' > "${T}/.config/dotnet-tools.json"
     git -C "${T}" add .pre-commit-config.yaml README.md
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"dotnet-tools.json found in repo"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'/.config/dotnet-tools.json\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "clean commit without dotnet-tools.json passes" {
@@ -248,7 +264,9 @@ assert_workflow_named_allowed() {
     git -C "${T}" add new.txt
 
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"dotnet-tools.json found in repo"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'/.config/dotnet-tools.json\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 # ── template-only file protection ────────────────────────────────────────────
@@ -374,8 +392,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf 'check-sourced=false\n' > "${T}/.shellcheckrc"
     git -C "${T}" add .pre-commit-config.yaml .shellcheckrc
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" .shellcheckrc
 }
 
 @test "staging release.rule-settings.json in non-hooks repo is rejected" {
@@ -385,8 +402,7 @@ assert_workflow_named_allowed() {
     mkdir -p "${T}/src"
     printf '{}\n' > "${T}/src/release.rule-settings.json"
     git -C "${T}" add .pre-commit-config.yaml src/release.rule-settings.json
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" src/release.rule-settings.json
 }
 
 @test "staging pre-release.rule-settings.json in non-hooks repo is rejected" {
@@ -396,8 +412,7 @@ assert_workflow_named_allowed() {
     mkdir -p "${T}/src"
     printf '{}\n' > "${T}/src/pre-release.rule-settings.json"
     git -C "${T}" add .pre-commit-config.yaml src/pre-release.rule-settings.json
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" src/pre-release.rule-settings.json
 }
 
 # ── issue #186: .globalconfig and friends, now protected in ALL repos ────────
@@ -408,8 +423,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf '<GlobalConfig></GlobalConfig>\n' > "${T}/.globalconfig"
     git -C "${T}" add .pre-commit-config.yaml .globalconfig
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" .globalconfig
 }
 
 @test "modifying an already-committed .globalconfig in non-hooks repo is rejected (credfeto-database-source-generator#169 scenario)" {
@@ -428,8 +442,7 @@ assert_workflow_named_allowed() {
     git -C "${T}" commit --quiet -m baseline
     printf '<GlobalConfig>\n  <NoWarn>FFS0040=error</NoWarn>\n</GlobalConfig>\n' > "${T}/.globalconfig"
     git -C "${T}" add .globalconfig
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" .globalconfig
 }
 
 @test "staging a nested .globalconfig in non-hooks repo is rejected" {
@@ -439,8 +452,7 @@ assert_workflow_named_allowed() {
     mkdir -p "${T}/src"
     printf '<GlobalConfig></GlobalConfig>\n' > "${T}/src/.globalconfig"
     git -C "${T}" add .pre-commit-config.yaml src/.globalconfig
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" src/.globalconfig
 }
 
 @test "staging .globalconfig in hooks repo is still rejected" {
@@ -450,7 +462,9 @@ assert_workflow_named_allowed() {
     printf '<GlobalConfig></GlobalConfig>\n' > "${T}/.globalconfig"
     git -C "${T}" add .pre-commit-config.yaml .globalconfig
     run_hook_as_hooks_repo "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n  .globalconfig\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "staging global.json in non-hooks repo is now rejected" {
@@ -459,8 +473,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf '{"sdk":{"version":"8.0.0"}}\n' > "${T}/global.json"
     git -C "${T}" add .pre-commit-config.yaml global.json
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" global.json
 }
 
 @test "staging .sqlfluff in non-hooks repo is now rejected" {
@@ -469,8 +482,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf '[sqlfluff]\ndialect = tsql\n' > "${T}/.sqlfluff"
     git -C "${T}" add .pre-commit-config.yaml .sqlfluff
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" .sqlfluff
 }
 
 @test "staging .tsqllintrc in non-hooks repo is now rejected" {
@@ -479,8 +491,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf '{}\n' > "${T}/.tsqllintrc"
     git -C "${T}" add .pre-commit-config.yaml .tsqllintrc
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" .tsqllintrc
 }
 
 @test "staging Directory.Build.props in non-hooks repo is now rejected" {
@@ -489,8 +500,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf '<Project></Project>\n' > "${T}/Directory.Build.props"
     git -C "${T}" add .pre-commit-config.yaml Directory.Build.props
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" Directory.Build.props
 }
 
 @test "staging Directory.Build.targets in non-hooks repo is rejected (issue #277)" {
@@ -499,8 +509,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf '<Project></Project>\n' > "${T}/Directory.Build.targets"
     git -C "${T}" add .pre-commit-config.yaml Directory.Build.targets
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" Directory.Build.targets
 }
 
 @test "staging src/Directory.Build.targets in non-hooks repo is rejected (issue #277)" {
@@ -510,8 +519,7 @@ assert_workflow_named_allowed() {
     mkdir -p "${T}/src"
     printf '<Project></Project>\n' > "${T}/src/Directory.Build.targets"
     git -C "${T}" add .pre-commit-config.yaml src/Directory.Build.targets
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" src/Directory.Build.targets
 }
 
 @test "staging src/Directory.Build.props in non-hooks repo is rejected (issue #277)" {
@@ -521,8 +529,7 @@ assert_workflow_named_allowed() {
     mkdir -p "${T}/src"
     printf '<Project></Project>\n' > "${T}/src/Directory.Build.props"
     git -C "${T}" add .pre-commit-config.yaml src/Directory.Build.props
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" src/Directory.Build.props
 }
 
 @test "staging src/.globalconfig in non-hooks repo is rejected (issue #277)" {
@@ -532,8 +539,7 @@ assert_workflow_named_allowed() {
     mkdir -p "${T}/src"
     printf '<Project></Project>\n' > "${T}/src/.globalconfig"
     git -C "${T}" add .pre-commit-config.yaml src/.globalconfig
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" src/.globalconfig
 }
 
 @test "staging a file under .github/linters/ in non-hooks repo is now rejected" {
@@ -543,8 +549,7 @@ assert_workflow_named_allowed() {
     mkdir -p "${T}/.github/linters"
     printf 'rules: {}\n' > "${T}/.github/linters/.yamllint.yml"
     git -C "${T}" add .pre-commit-config.yaml .github/linters/.yamllint.yml
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" .github/linters/.yamllint.yml
 }
 
 @test "staging an unrelated dotfile that merely contains lint in its name passes (no broad wildcard, explicit names only)" {
@@ -714,8 +719,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf 'bin/\nobj/\n' > "${T}/.gitignore"
     git -C "${T}" add .pre-commit-config.yaml .gitignore
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" .gitignore
 }
 
 @test "staging a nested .gitignore in non-hooks repo passes (root-only)" {
@@ -735,8 +739,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf '# Contributing\n' > "${T}/CONTRIBUTING.md"
     git -C "${T}" add .pre-commit-config.yaml CONTRIBUTING.md
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" CONTRIBUTING.md
 }
 
 @test "staging a nested CONTRIBUTING.md in non-cs-template repo is rejected (any depth)" {
@@ -746,8 +749,7 @@ assert_workflow_named_allowed() {
     mkdir -p "${T}/.github"
     printf '# Contributing\n' > "${T}/.github/CONTRIBUTING.md"
     git -C "${T}" add .pre-commit-config.yaml .github/CONTRIBUTING.md
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" .github/CONTRIBUTING.md
 }
 
 @test "staging CONTRIBUTING.md in hooks repo is rejected by the linter config guard" {
@@ -804,8 +806,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf 'bin/\nobj/\n' > "${T}/.gitignore"
     git -C "${T}" add .pre-commit-config.yaml .gitignore
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" .gitignore
 }
 
 @test "staging root .gitignore in hooks repo is rejected by the linter config guard" {
@@ -850,10 +851,7 @@ assert_workflow_named_allowed() {
     git -C "${T}" commit --quiet -m baseline
     printf -- '---\n# Maintain in repo: owner-repo\nname: test\non: push\n' > "${T}/.github/workflows/test.yml"
     git -C "${T}" add .github/workflows/test.yml
-    run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Workflow/action files maintained in another repo cannot be added, changed, or deleted:"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  .github/workflows/test.yml\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_maintained_elsewhere_guard_rejects "${T}" .github/workflows/test.yml
 }
 
 @test "editing a workflow file whose // owner line names a different repo is rejected" {
@@ -861,10 +859,7 @@ assert_workflow_named_allowed() {
     T="$(make_repo feature/maintain-other-workflow-slash-test)"
     stage_owner_declared_edit "${T}" .github/workflows/test.yml owner-repo //
     git -C "${T}" remote set-url origin "git@github.com:credfeto/attacker-repo.git"
-    run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Workflow/action files maintained in another repo cannot be added, changed, or deleted:"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  .github/workflows/test.yml\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_maintained_elsewhere_guard_rejects "${T}" .github/workflows/test.yml
 }
 
 @test "rewriting the ownership comment to self-authorise in the same commit is still rejected" {
@@ -881,8 +876,7 @@ assert_workflow_named_allowed() {
     # the check must still consult HEAD's (unmodified) declared owner.
     printf -- '---\n# Maintain in repo: attacker-repo\nname: test\n' > "${T}/.github/workflows/test.yml"
     git -C "${T}" add .github/workflows/test.yml
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_maintained_elsewhere_guard_rejects "${T}" .github/workflows/test.yml
 }
 
 @test "editing an action.yml maintained in a different repo is rejected" {
@@ -897,8 +891,7 @@ assert_workflow_named_allowed() {
     git -C "${T}" commit --quiet -m baseline
     printf -- '---\n# Maintain in repo: owner-repo\nname: test v2\n' > "${T}/.github/actions/some-action/action.yml"
     git -C "${T}" add .github/actions/some-action/action.yml
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_maintained_elsewhere_guard_rejects "${T}" .github/actions/some-action/action.yml
 }
 
 @test "deleting a workflow file maintained in a different repo is rejected" {
@@ -912,8 +905,7 @@ assert_workflow_named_allowed() {
     git -C "${T}" add .pre-commit-config.yaml .github/workflows/test.yml
     git -C "${T}" commit --quiet -m baseline
     git -C "${T}" rm --quiet .github/workflows/test.yml
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_maintained_elsewhere_guard_rejects "${T}" .github/workflows/test.yml
 }
 
 @test "editing a workflow file with no ownership comment is allowed from any repo" {
@@ -940,8 +932,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf -- '---\nname: test\n' > "${T}/.github/workflows/test.yml"
     git -C "${T}" add .pre-commit-config.yaml .github/workflows/test.yml
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_maintained_elsewhere_guard_rejects "${T}" .github/workflows/test.yml
 }
 
 @test "adding a new workflow file in a template repo that self-declares ownership is allowed" {
@@ -1026,8 +1017,7 @@ assert_workflow_named_allowed() {
     git -C "${T}" commit --quiet -m baseline
     printf -- '# Maintain in repo: example-server-template\n<GlobalConfig>\n  <NoWarn>FFS0040=error</NoWarn>\n</GlobalConfig>\n' > "${T}/.globalconfig"
     git -C "${T}" add .globalconfig
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" .globalconfig
 }
 
 @test "rewriting .globalconfig's ownership comment to self-authorise in the same commit is still rejected" {
@@ -1042,8 +1032,7 @@ assert_workflow_named_allowed() {
     git -C "${T}" commit --quiet -m baseline
     printf -- '# Maintain in repo: some-consumer-repo\n<GlobalConfig></GlobalConfig>\n' > "${T}/.globalconfig"
     git -C "${T}" add .globalconfig
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" .globalconfig
 }
 
 # JavaScript has no # comment, so eslint.config.cjs names its owner in a //
@@ -1347,8 +1336,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf '* text=auto\n' > "${T}/.gitattributes"
     git -C "${T}" add .pre-commit-config.yaml .gitattributes
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" .gitattributes
 }
 
 @test "staging .yamllint.yml in non-hooks repo is rejected (was a pre-existing naming bug)" {
@@ -1357,8 +1345,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf 'rules: {}\n' > "${T}/.yamllint.yml"
     git -C "${T}" add .pre-commit-config.yaml .yamllint.yml
-    run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_linter_config_guard_rejects "${T}" .yamllint.yml
 }
 
 # ── clean commit ──────────────────────────────────────────────────────────────
