@@ -1,0 +1,57 @@
+#!/bin/sh
+# Fails when a commit message holds an AI assistant's attribution footer: a
+# Co-Authored-By: trailer naming an assistant, or a "Generated with <tool>"
+# line. Run by the commit-msg hook before it adds anything to the message.
+#
+# Usage: check-ai-attribution <message-file>
+#
+# Only the part above a `git commit -v` scissors line is read, and comment
+# lines are dropped the way git drops them (git stripspace, so a custom
+# core.commentChar is respected). The message is never changed: each
+# offending line is named and the commit is refused, so it can be removed by
+# hand. A human co-author, and an assistant named in ordinary prose, pass.
+
+die() {
+    printf '\n\033[31m✗\033[0m %s\n' "$*" >&2
+    exit 1
+}
+
+MESSAGE_FILE=$1
+[ -n "$MESSAGE_FILE" ] || die "usage: check-ai-attribution <message-file>"
+[ -r "$MESSAGE_FILE" ] || die "check-ai-attribution: cannot read the commit message file '$MESSAGE_FILE'"
+
+# Whole words, matched case-insensitively. Assistants, and the companies whose
+# addresses they sign with.
+TOOLS='claude|anthropic|copilot|chatgpt|openai|codex|gemini|cursor'
+
+FOUND=$(
+    awk '/ ------------------------ >8 ------------------------$/ { exit } { print }' "$MESSAGE_FILE" \
+        | git stripspace --strip-comments \
+        | LC_ALL=C awk -v tools="$TOOLS" '
+            BEGIN {
+                word = "(^|[^a-z0-9])(" tools ")([^a-z0-9]|$)"
+                generated = "^[^a-z0-9]*generated (with|by|using) [^a-z0-9]*(github |google |openai |anthropic )?(" tools ")( code| cli| agent)?[^a-z0-9]*$"
+            }
+            {
+                line = tolower($0)
+                if (line ~ /^[ \t]*co-authored-by:/) {
+                    value = substr(line, index(line, ":") + 1)
+                    if (value ~ word) { print; next }
+                }
+                # A Markdown link keeps only its text, and a bare or bracketed
+                # URL is dropped, so only the words of the line are matched.
+                gsub(/\]\([^)]*\)/, "", line)
+                gsub(/\(https?:\/\/[^)]*\)/, "", line)
+                gsub(/<https?:\/\/[^>]*>/, "", line)
+                gsub(/https?:\/\/[^ \t]*/, "", line)
+                gsub(/\[/, "", line)
+                gsub(/\]/, "", line)
+                if (line ~ generated) { print }
+            }'
+) || die "check-ai-attribution: could not read the commit message"
+
+[ -z "$FOUND" ] && exit 0
+
+printf '\n\033[31m✗\033[0m the commit message holds an AI attribution footer; remove these lines and commit again:\n' >&2
+printf '%s\n' "$FOUND" | sed 's/^/    /' >&2
+exit 1

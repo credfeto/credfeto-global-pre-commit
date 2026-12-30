@@ -96,6 +96,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Protect zizmor.yml and zizmor.yaml from add, change or delete at their config locations (#378)
 - Protect .github/actionlint.yaml from add, change or delete (#380)
 - Pre-commit rejects files whose extension is not lower case, in staged and all-files runs (#393)
+- Commit-msg hook refuses AI attribution footers: assistant Co-Authored-By, Generated with #430
 
 ### Fixed
 - Hooks get a UTF-8 locale when the caller sets LC_ALL=C, so ansible-lint no longer fails (#361)
