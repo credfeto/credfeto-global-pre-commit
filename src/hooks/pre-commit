@@ -149,9 +149,10 @@ is_protected_everywhere_file() {
         .clj-kondo/config.edn | */.clj-kondo/config.edn) return 0 ;;
         ai/global/*.md) return 0 ;;
         .github/linters/?*) return 0 ;;
-        # Root .gitignore only (issue #186 follow-up) -- owned by cs-template
-        # (see credfeto-gitignore-management); a nested .gitignore (e.g.
-        # src/.gitignore) is genuinely repo-specific and stays editable.
+        # Root .gitignore only (issue #186 follow-up) -- owned by
+        # funfair-server-template (see the file's own "Maintain in repo:"
+        # line); a nested .gitignore (e.g. src/.gitignore) is genuinely
+        # repo-specific and stays editable.
         .gitignore) return 0 ;;
         # The places zizmor looks for its own config; matched by path so a
         # workflow or action named zizmor.yml or zizmor.yaml stays editable.
