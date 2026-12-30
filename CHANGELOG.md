@@ -7,6 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ## [Unreleased]
 ### Security
 - Pin GitHub Actions uses: references to commit SHA instead of tag (#193)
+- Symlinks into .github/linters/ are protected like the files there, including repointing one (#428)
 ### Added
 - Pre-commit rejects em and en dashes in added lines, matching the pr-lint no-em-dashes check #413
 - buildtest skips benchmark tests for AI agent commits (CLAUDECODE=1), leaving them to CI (#311)
@@ -206,6 +207,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Pre-commit hook protects .gitleaks.toml explicitly and drops the .gitleaks arm (#389)
 - mode-arg-convention.bats now strips trailing comments before matching forbidden git commands
 - check-lowercase-extensions allows .DotSettings only in that exact case (.dotsettings fails)
+- Renaming a protected file away, e.g. CONTRIBUTING.md or a .github/linters/ file, is now blocked
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
@@ -256,6 +258,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - run-bats: report slowest bats files and selection size; speed up commit-time bats runs (#360)
 - pre-commit hook runs the bats hook last, in a second pass after every other hook passes (#360)
 - Build, test, dacpac and slow-report scripts match file extensions in lower case only (#393)
+- A protected symlink into .github/linters/ may be changed by the repo owning its target (#428)
+- "// Maintain in repo:" owner lines are read too, so eslint.config.cjs is editable in its repo (#426)
+- Maintain in repo owner no longer makes ai/global/*.md, .ai-instructions or CONTRIBUTING.md editable
 
 ### Deprecated
 ### Removed
