@@ -43,12 +43,50 @@ stage_owner_declared_edit() {
 }
 
 # Runs the hook in the repo $1 and asserts the linter config guard rejects the
-# staged change to $2 (a file path relative to the repo root).
+# staged change to every other argument (file paths relative to the repo root).
 assert_linter_config_guard_rejects() {
+    local _path
     run_hook "$1"
+    shift
     [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
     [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n'"  $2"$'\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    for _path in "$@"; do
+        [[ "${output}" == *$'\n'"  ${_path}"$'\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    done
+}
+
+# Stages a symlink $2 (a path relative to the root of the repo $1; any parent
+# directory is created) holding the target text $3, replacing any file there.
+# The target need not exist.
+stage_link() {
+    mkdir -p -- "$1/$(dirname -- "$2")"
+    ln -sfn -- "$3" "$1/$2"
+    git -C "$1" --literal-pathspecs add -- "$2"
+}
+
+# Creates a repo whose origin is some-service, commits two linter configs to
+# it, .github/linters/owned.txt (owner line naming some-service) and
+# .github/linters/foreign.txt (naming another repo), and prints its path. When
+# $1 is given, a symlink of that name holding the target text $2 is committed
+# too.
+make_linked_config_repo() {
+    local _t
+    _t="$(make_repo feature/linked-linter-config-test)"
+    git -C "${_t}" remote add origin "git@github.com:credfeto/some-service.git"
+    printf 'repos: []\n' > "${_t}/.pre-commit-config.yaml"
+    mkdir -p "${_t}/.github/linters"
+    printf '# Maintain in repo: some-service\n' > "${_t}/.github/linters/owned.txt"
+    printf '# Maintain in repo: funfair-server-template\n' > "${_t}/.github/linters/foreign.txt"
+    git -C "${_t}" add .pre-commit-config.yaml
+    [ "$#" -eq 0 ] || stage_link "${_t}" "$1" "$2"
+    commit_without_hooks "${_t}" .github/linters
+    printf '%s' "${_t}"
+}
+
+# Runs the hook in the repo $1 and asserts it allows the staged change.
+assert_hook_allows() {
+    run_hook "$1"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
 }
 
 # Asserts the linter config guard rejects an edit to $1 (a file path relative to
@@ -1040,6 +1078,205 @@ assert_workflow_named_allowed() {
 
 @test "a // owner line does not make an ai/global/*.md editable in the repo it names" {
     assert_owner_declared_edit_rejected ai/global/test.md funfair-server-template //
+}
+
+# Symlinks into .github/linters/ (issue #428). tool.yml is not a name the guard
+# lists, so only the link's target can make it protected.
+
+@test "deleting a symlink into .github/linters/ is rejected" {
+    local T
+    T="$(make_linked_config_repo tool.yml .github/linters/foreign.txt)"
+    git -C "${T}" rm --quiet tool.yml
+    assert_linter_config_guard_rejects "${T}" tool.yml
+}
+
+@test "repointing a symlink out of .github/linters/ is rejected" {
+    local T
+    T="$(make_linked_config_repo tool.yml .github/linters/foreign.txt)"
+    stage_link "${T}" tool.yml docs/relaxed.txt
+    assert_linter_config_guard_rejects "${T}" tool.yml
+}
+
+@test "replacing a symlink into .github/linters/ with a regular file is rejected" {
+    local T
+    T="$(make_linked_config_repo tool.yml .github/linters/foreign.txt)"
+    rm "${T}/tool.yml"
+    printf 'rule: off\n' > "${T}/tool.yml"
+    git -C "${T}" add tool.yml
+    assert_linter_config_guard_rejects "${T}" tool.yml
+}
+
+@test "replacing a regular file with a symlink into .github/linters/ is rejected" {
+    local T
+    T="$(make_linked_config_repo)"
+    printf 'rule: on\n' > "${T}/tool.yml"
+    commit_without_hooks "${T}" tool.yml
+    stage_link "${T}" tool.yml .github/linters/foreign.txt
+    assert_linter_config_guard_rejects "${T}" tool.yml
+}
+
+@test "adding a symlink into .github/linters/ is rejected" {
+    local T
+    T="$(make_linked_config_repo)"
+    stage_link "${T}" tool.yml .github/linters/foreign.txt
+    assert_linter_config_guard_rejects "${T}" tool.yml
+}
+
+@test "adding a symlink into .github/linters/ as the first commit is rejected" {
+    local T
+    T="$(make_repo feature/linked-linter-config-first-commit-test)"
+    stage_link "${T}" tool.yml .github/linters/foreign.txt
+    assert_linter_config_guard_rejects "${T}" tool.yml
+}
+
+@test "renaming a symlink into .github/linters/ is rejected, naming both paths" {
+    local T
+    T="$(make_linked_config_repo tool.yml .github/linters/foreign.txt)"
+    git -C "${T}" config diff.renames true
+    git -C "${T}" mv tool.yml renamed.yml
+    assert_linter_config_guard_rejects "${T}" tool.yml renamed.yml
+}
+
+@test "a symlink target is resolved from the link's own directory" {
+    local T
+    T="$(make_linked_config_repo)"
+    stage_link "${T}" .github/tool.yml linters/foreign.txt
+    stage_link "${T}" docs/tool.yml ../.github/linters/foreign.txt
+    stage_link "${T}" docs/deep/tool.yml ../.././docs/..//.github/linters/foreign.txt
+    assert_linter_config_guard_rejects "${T}" .github/tool.yml docs/tool.yml docs/deep/tool.yml
+}
+
+@test "a symlink to a missing .github/linters/ file, or to the folder itself, is rejected" {
+    local T
+    T="$(make_linked_config_repo)"
+    stage_link "${T}" missing.yml .github/linters/missing.txt
+    stage_link "${T}" folder .github/linters
+    assert_linter_config_guard_rejects "${T}" missing.yml folder
+}
+
+@test "symlinks into .github/linters/ with unusual names are rejected" {
+    local T
+    local -a _links=(-tool.yml "my tool.yml" "*.yml" 'to\col.yml' tóol.yml)
+    local _link
+    T="$(make_linked_config_repo)"
+    for _link in "${_links[@]}"; do
+        stage_link "${T}" "${_link}" .github/linters/foreign.txt
+    done
+    assert_linter_config_guard_rejects "${T}" "${_links[@]}"
+}
+
+# Z.yml sorts between the two names holding a newline, so a hook that read the
+# first newline as the end of a name would pair Z.yml with the wrong entry (the
+# second newline shifts the pairs back). The target of the link in the
+# directory with a newline in its name only resolves into the folder when that
+# whole name counts as one directory.
+@test "a newline in a file name does not hide a symlink into .github/linters/" {
+    local T
+    T="$(make_linked_config_repo)"
+    printf 'note\n' > "${T}/!"$'\n'"note.txt"
+    git -C "${T}" add -- "!"$'\n'"note.txt"
+    stage_link "${T}" Z.yml .github/linters/foreign.txt
+    stage_link "${T}" "a"$'\n'"b/tool.yml" ../.github/linters/foreign.txt
+    assert_linter_config_guard_rejects "${T}" Z.yml "a?b/tool.yml"
+}
+
+@test "symlinks that do not resolve into .github/linters/ can be added and deleted" {
+    local T
+    T="$(make_linked_config_repo old.yml docs/notes.txt)"
+    git -C "${T}" rm --quiet old.yml
+    stage_link "${T}" plain.yml docs/notes.txt
+    stage_link "${T}" similar.yml .github/linters-old/foreign.txt
+    stage_link "${T}" back-out.yml .github/linters/../notes.txt
+    stage_link "${T}" docs/nested.yml .github/linters/foreign.txt
+    stage_link "${T}" absolute.yml /.github/linters/foreign.txt
+    stage_link "${T}" outside.yml ../.github/linters/foreign.txt
+    stage_link "${T}" docs/outside.yml ../../.github/linters/foreign.txt
+    assert_hook_allows "${T}"
+}
+
+@test "a regular file holding the path of a .github/linters/ file is not a symlink into it" {
+    local T
+    T="$(make_linked_config_repo)"
+    printf '.github/linters/foreign.txt' > "${T}/tool.yml"
+    git -C "${T}" add tool.yml
+    assert_hook_allows "${T}"
+}
+
+@test "the owner of a .github/linters/ file can add and delete symlinks to it" {
+    local T
+    T="$(make_linked_config_repo old.yml .github/linters/owned.txt)"
+    git -C "${T}" rm --quiet old.yml
+    stage_link "${T}" docs/new.yml ../.github/linters/owned.txt
+    assert_hook_allows "${T}"
+}
+
+@test "the owner of a .github/linters/ file can repoint a symlink away from it" {
+    local T
+    T="$(make_linked_config_repo tool.yml .github/linters/owned.txt)"
+    stage_link "${T}" tool.yml docs/notes.txt
+    assert_hook_allows "${T}"
+}
+
+@test "repointing a symlink between an owned and an unowned .github/linters/ file is rejected either way" {
+    local T
+    T="$(make_linked_config_repo to-foreign.yml .github/linters/owned.txt)"
+    stage_link "${T}" to-owned.yml .github/linters/foreign.txt
+    commit_without_hooks "${T}" to-owned.yml
+    stage_link "${T}" to-foreign.yml .github/linters/foreign.txt
+    stage_link "${T}" to-owned.yml .github/linters/owned.txt
+    assert_linter_config_guard_rejects "${T}" to-foreign.yml to-owned.yml
+}
+
+@test "an owner line added to a .github/linters/ file in the same commit does not free its symlink" {
+    local T
+    T="$(make_linked_config_repo tool.yml .github/linters/foreign.txt)"
+    printf '# Maintain in repo: some-service\n' > "${T}/.github/linters/foreign.txt"
+    git -C "${T}" add .github/linters/foreign.txt
+    git -C "${T}" rm --quiet tool.yml
+    assert_linter_config_guard_rejects "${T}" tool.yml
+}
+
+@test "a symlink whose own name is protected follows the owner line of its .github/linters/ target" {
+    local T
+    T="$(make_linked_config_repo .yamllint.yml .github/linters/owned.txt)"
+    git -C "${T}" rm --quiet .yamllint.yml
+    assert_hook_allows "${T}"
+}
+
+@test "replacing a protected regular file with a symlink to an owned .github/linters/ file is rejected" {
+    local T
+    T="$(make_linked_config_repo)"
+    printf 'rules: {}\n' > "${T}/.yamllint.yml"
+    commit_without_hooks "${T}" .yamllint.yml
+    stage_link "${T}" .yamllint.yml .github/linters/owned.txt
+    assert_linter_config_guard_rejects "${T}" .yamllint.yml
+}
+
+@test "a symlink to an owned .github/linters/ file does not make CONTRIBUTING.md editable" {
+    local T
+    T="$(make_linked_config_repo CONTRIBUTING.md .github/linters/owned.txt)"
+    git -C "${T}" rm --quiet CONTRIBUTING.md
+    assert_linter_config_guard_rejects "${T}" CONTRIBUTING.md
+}
+
+@test "a whitelisted name does not free a symlink to an unowned .github/linters/ file" {
+    local T
+    T="$(make_linked_config_repo CONTRIBUTING.md .github/linters/foreign.txt)"
+    git -C "${T}" remote set-url origin "git@github.com:credfeto/cs-template.git"
+    git -C "${T}" rm --quiet CONTRIBUTING.md
+    assert_linter_config_guard_rejects "${T}" CONTRIBUTING.md
+}
+
+@test "--all-files allows a tracked symlink into .github/linters/ but still rejects a staged change to one" {
+    local T
+    T="$(make_linked_config_repo tool.yml .github/linters/foreign.txt)"
+    run_hook_all_files "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    git -C "${T}" rm --quiet tool.yml
+    run_hook_all_files "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n'"  tool.yml"$'\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "staging .gitleaks.toml in non-hooks repo is rejected" {
