@@ -19,7 +19,7 @@ CURRENT_REPO_NAME=$(git remote get-url origin 2>/dev/null \
 PATH="$SCRIPTS_DIR:$PATH"
 export PATH
 
-# Give the hooks a UTF-8 locale whatever the caller set (#361). A caller that
+# Give the hooks a UTF-8 locale whatever the caller set. A caller that
 # runs git with LC_ALL=C or LC_ALL=POSIX (git wrappers do, to parse its output)
 # turns off Python's C-locale coercion, and Python hooks such as ansible-lint
 # then refuse to run. C.UTF-8 keeps untranslated messages and is built into
@@ -139,7 +139,7 @@ die_blocked() {
 # Protected in ALL repos: linter/style/shared config that defines conformance
 # rules and must not be modified or removed to silence a check; fix the
 # underlying issue instead. One filename (or glob) per case arm so it is
-# possible to tell by eye whether $1 matches (see issue #186; no regex).
+# possible to tell by eye whether $1 matches (no regex).
 # Path-scoped entries (a specific directory, not just a filename) are matched
 # against the full staged path; everything else is matched against the
 # basename only. A symlink into .github/linters/ is protected whatever its
@@ -149,7 +149,7 @@ is_protected_everywhere_file() {
         .clj-kondo/config.edn | */.clj-kondo/config.edn) return 0 ;;
         ai/global/*.md) return 0 ;;
         .github/linters/?*) return 0 ;;
-        # Root .gitignore only (issue #186 follow-up) -- owned by
+        # Root .gitignore only -- owned by
         # funfair-server-template (see the file's own "Maintain in repo:"
         # line); a nested .gitignore (e.g. src/.gitignore) is genuinely
         # repo-specific and stays editable.
@@ -225,8 +225,8 @@ is_protected_everywhere_file() {
         .sqlfluffignore) return 0 ;;
         .ansible-lint-ignore) return 0 ;;
         .prettierignore) return 0 ;;
-        # -- moved here from the hooks-repo-only guard below: same gap as
-        # .globalconfig (issue #186) -- protected in every repo, not just this one.
+        # Listed here, not in the hooks-repo-only guard below, because that
+        # guard would leave them editable in every repo except this one.
         .globalconfig) return 0 ;;
         global.json) return 0 ;;
         .sqlfluff*) return 0 ;;
@@ -285,7 +285,7 @@ is_owner_line_ignored() {
 # Returns 0 if $1's already-committed HEAD content declares the CURRENT repo
 # as its owner. Used to exempt a file from is_protected_everywhere_file's
 # blanket block when this repo is the one actually responsible for
-# maintaining it (issue #186 follow-up); it has no effect on a file that never
+# maintaining it; it has no effect on a file that never
 # carries the comment, which stays unconditionally blocked as before, or on a
 # file is_owner_line_ignored lists.
 is_maintained_by_current_repo() {
@@ -333,7 +333,7 @@ linters_link_target() {
 # "git diff --raw" fields: old mode, new mode, old blob, new blob, status),
 # touches a protected linter config this repo may not change. That is a file
 # is_protected_everywhere_file lists, or a symlink into .github/linters/ in
-# either the HEAD or the staged version (issue #428).
+# either the HEAD or the staged version.
 #
 # A link has no owner line, so its target's is read, from HEAD. A repoint must
 # own both the old and the new target: checking only the new one would let a
@@ -368,7 +368,7 @@ is_linter_config_violation() {
 }
 
 # Returns 0 if $1 is explicitly whitelisted for the current repo, for a
-# reason other than a Maintain-in-repo comment (issue #186 follow-up).
+# reason other than a Maintain-in-repo comment.
 #
 # ai/global/*.md and the root .ai-instructions are whitelisted for cs-template
 # only: it is the canonical source both are authored in and distributed from.
@@ -477,7 +477,7 @@ finish_commit() {
 # Abort immediately if nothing is staged; this prevents accidental empty commits.
 # Skipped in all-files mode, which is expected to run against a clean tree,
 # and skipped for a --amend (see is_amend above), which legitimately has
-# nothing staged when only the commit message is being changed (issue #195).
+# nothing staged when only the commit message is being changed.
 #
 # Every git file list in this hook is read NUL-separated (-z) and only then
 # turned into the newline-separated list its consumers loop over, because sh
@@ -521,9 +521,9 @@ die_with_files() {
 # removed to silence linter errors; fix the underlying issue instead.
 # Checked here, before the STAGED early-exit, so that a commit consisting solely
 # of a deletion of a protected file is also caught. See is_protected_everywhere_file
-# above for the actual list of protected files (issue #186), and
+# above for the actual list of protected files, and
 # is_linter_config_violation for symlinks into .github/linters/, which are
-# protected whatever their name (issue #428). A file this repo
+# protected whatever their name. A file this repo
 # is the declared "Maintain in repo:" owner of (is_maintained_by_current_repo,
 # which ignores the line in the files is_owner_line_ignored lists),
 # or is explicitly whitelisted for (is_explicitly_whitelisted), is exempted --
@@ -601,9 +601,9 @@ fi
 
 # Block staged changes to files that must stay editable only in this hooks
 # repo's own checkout. See is_protected_hooks_repo_file above for the actual
-# list (issue #186 moved most of what used to be here into
-# is_protected_everywhere_file, since it was protected only in the hooks
-# repo purely by omission, not by design).
+# list. A file that must be protected in every repo belongs in
+# is_protected_everywhere_file instead, because this guard does not run
+# anywhere else.
 if [ "$REPO_ROOT" = "$HOOKS_REPO_DIR" ]; then
     PROTECTED_CHANGES=""
     while IFS= read -r f; do
