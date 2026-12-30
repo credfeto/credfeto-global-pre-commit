@@ -384,7 +384,7 @@ system_config_has_hooks_path() {
 
 @test "system install dies naming the file when the sudo chmod a+rx retry fails" {
     local _script="${STAGE}/src/scripts/run-bats"
-    chmod -x "${_script}"
+    chmod a-x "${_script}"
 
     run_system_install FAKE_CHMOD_FAIL=1 FAKE_SUDO_FAIL_COMMAND=chmod
 
@@ -539,7 +539,7 @@ LISTED_HOOKS="pre-commit commit-msg pre-push"
 @test "per-user install dies naming the file when chmod +x fails" {
     local _sudo_log="${BATS_TEST_TMPDIR}/sudo.log"
     local _script="${STAGE}/src/scripts/run-bats"
-    chmod -x "${_script}"
+    chmod a-x "${_script}"
 
     run_user_install FAKE_CHMOD_FAIL=1 FAKE_SUDO_LOG="${_sudo_log}"
 

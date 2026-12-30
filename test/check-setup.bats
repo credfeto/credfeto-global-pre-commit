@@ -129,10 +129,11 @@ output_line() {
 }
 
 # write_shared_cscleanup
-# Lays out a stand-in for the shared dotnet tool path, readable by every user.
+# Lays out a stand-in for the shared dotnet tool path, which every user can
+# reach and read whatever the runner's umask.
 write_shared_cscleanup() {
     write_tool "${SHARED_TOOLS}" cscleanup
-    chmod -R a+rX "${SHARED_TOOLS}"
+    chmod -R a+rX "${SHARED_TOOLS%/*}"
 }
 
 @test "check-setup reports cscleanup installed when it is only a shared tool" {
@@ -224,8 +225,16 @@ write_shared_cscleanup() {
         || fail_with_run_output "${status}" "${output}" "any"
 }
 
-@test "check-setup --system accepts a shared actionlint every user can run" {
+# write_shared_actionlint
+# Writes an actionlint into the stand-in shared bin directory, which every user
+# can enter whatever the runner's umask.
+write_shared_actionlint() {
     write_tool "${SHARED_BIN_DIR}" actionlint "echo 1.7.12"
+    chmod -R a+rX "${SHARED_BIN_DIR}"
+}
+
+@test "check-setup --system accepts a shared actionlint every user can run" {
+    write_shared_actionlint
 
     run_check_setup_system PATH="${SHARED_BIN_DIR}:${FAKE_BIN}"
     local _line
@@ -238,7 +247,7 @@ write_shared_cscleanup() {
 }
 
 @test "check-setup --system fails a shared actionlint that other users cannot run" {
-    write_tool "${SHARED_BIN_DIR}" actionlint "echo 1.7.12"
+    write_shared_actionlint
     chmod 0744 "${SHARED_BIN_DIR}/actionlint"
 
     run_check_setup_system PATH="${SHARED_BIN_DIR}:${FAKE_BIN}"
