@@ -210,6 +210,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - check-lowercase-extensions allows .DotSettings only in that exact case (.dotsettings fails)
 - Renaming a protected file away, e.g. CONTRIBUTING.md or a .github/linters/ file, is now blocked
 - run-shellcheck reports a shellcheck that cannot start (exit 126/127), not the memory cap - #407
+- run-shellcheck no longer blames a memory or time cap that is disabled or could not be applied - #436
 
 ### Changed
 - Benchmark test projects are recognised only by the case-sensitive name *.Benchmark.Tests (#294)
