@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Acceptance tests for the locale step in src/hooks/pre-commit (#361): the hooks
+# Acceptance tests for the locale step in src/hooks/pre-commit: the hooks
 # get a UTF-8 locale whatever the caller set, and a caller's UTF-8 locale is
 # passed through unchanged.
 

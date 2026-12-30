@@ -5,7 +5,7 @@
 # state must go through src/scripts/lib/mode-arg.sh's git_target_files(),
 # not call `git diff --cached`/`--staged` or `git status` directly, or it
 # silently reverts to a no-op under --all-files mode whenever nothing is
-# staged (the exact bug fixed by issue #232).
+# staged.
 #
 # Scoped to src/scripts/ only, and enforced here as a bats test rather than
 # a src/.pre-commit-config.yaml hook: that config also serves as the global
@@ -66,8 +66,8 @@ _find_direct_git_state_calls() {
             $1 ~ /\/lib\/mode-arg\.sh$/ { next }
             # benchmark-test-affected deliberately does not take --all-files:
             # it fails open on an empty stage (runs every benchmark, the
-            # opposite failure mode of the bug fixed in issue #232), an
-            # intentional, reviewed exception rather than an instance of it.
+            # opposite of silently checking nothing), an intentional, reviewed
+            # exception rather than an instance of that bug.
             $1 ~ /\/benchmark-test-affected$/ { next }
             {
                 content = $0
