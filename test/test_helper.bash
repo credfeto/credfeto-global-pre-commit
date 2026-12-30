@@ -526,6 +526,12 @@ run_hook() {
     run_in_hook_env "$1" "${TEST_PATH}" sh "${HOOK}"
 }
 
+# Runs the hook in the repo $1 and asserts it allows the staged change.
+assert_hook_allows() {
+    run_hook "$1"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
 # Runs the hook with IS_AMEND_TEST_OVERRIDE=1, simulating the invoking git
 # commit having been run with --amend (see is_amend in src/hooks/pre-commit;
 # the real signal is the parent process's own command line, which this
