@@ -7,11 +7,11 @@
 # repo's own dependencies, which the system pylint's site-packages never can
 # (every repo can declare arbitrary Python deps; there is no fixed list to
 # bake into the shared container image). If neither manifest is present,
-# execs system pylint directly: current behaviour, zero overhead. If venv
+# execs system pylint directly, with zero overhead. If venv
 # creation or dependency install fails for any reason, falls back to system
 # pylint with a stderr warning rather than hard-failing every commit in the
-# repo (possible E0401 false positives on the repo's own imports, same as
-# today, rather than every commit failing on a transient PyPI outage or an
+# repo (possible E0401 false positives on the repo's own imports,
+# rather than every commit failing on a transient PyPI outage or an
 # unbuildable manifest). Cached under $(git rev-parse --git-dir), keyed by a
 # hash of the manifest, so unchanged manifests reuse the venv across repeated
 # pre-commit runs within the same container.
