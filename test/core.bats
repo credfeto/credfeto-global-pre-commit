@@ -20,10 +20,7 @@ assert_linter_config_rejected() {
     mkdir -p "${T}/$(dirname "$1")"
     printf '{}\n' > "${T}/$1"
     git -C "${T}" add .pre-commit-config.yaml "$1"
-    run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"  $1"* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_linter_config_guard_rejects "${T}" "$1"
 }
 
 # Commits $2 (a file path relative to the repo root; any parent
@@ -45,14 +42,9 @@ stage_owner_declared_edit() {
 # Runs the hook in the repo $1 and asserts the linter config guard rejects the
 # staged change to every other argument (file paths relative to the repo root).
 assert_linter_config_guard_rejects() {
-    local _path
     run_hook "$1"
     shift
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
-    for _path in "$@"; do
-        [[ "${output}" == *$'\n'"  ${_path}"$'\n'* ]] || fail_with_run_output "${status}" "${output}" 1
-    done
+    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" "$@"
 }
 
 # Runs the hook in the repo $1 and asserts the guard on files maintained in
@@ -60,9 +52,7 @@ assert_linter_config_guard_rejects() {
 # path relative to the repo root).
 assert_maintained_elsewhere_guard_rejects() {
     run_hook "$1"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Workflow/action files maintained in another repo cannot be added, changed, or deleted:"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n'"  $2"$'\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_guard_rejected "Workflow/action files maintained in another repo cannot be added, changed, or deleted:" "${status}" "${output}" "$2"
 }
 
 # Stages a symlink $2 (a path relative to the root of the repo $1; any parent
@@ -349,10 +339,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf '# instructions\n' > "${T}/.ai-instructions"
     git -C "${T}" add .pre-commit-config.yaml .ai-instructions
-    run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  .ai-instructions\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_linter_config_guard_rejects "${T}" .ai-instructions
 }
 
 @test "changing ai/global/ in funfair-treasury-reporting is rejected by the linter config guard (issue #186: protected in all repos now)" {
@@ -363,10 +350,7 @@ assert_workflow_named_allowed() {
     mkdir -p "${T}/ai/global"
     printf '# global\n' > "${T}/ai/global/test.md"
     git -C "${T}" add .pre-commit-config.yaml ai/global/test.md
-    run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  ai/global/test.md\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_linter_config_guard_rejects "${T}" ai/global/test.md
 }
 
 # ── template-only file protection ────────────────────────────────────────────
@@ -381,9 +365,7 @@ assert_workflow_named_allowed() {
     printf 'notes\n' > "${T}/ai/global/notes.txt"
     git -C "${T}" add .pre-commit-config.yaml ai/global/notes.txt
     run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Template-only files cannot be changed in this repository:"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  ai/global/notes.txt\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_guard_rejected "Template-only files cannot be changed in this repository:" "${status}" "${output}" ai/global/notes.txt
 }
 
 # ── linter/style config protection (all repos) ───────────────────────────────
@@ -464,9 +446,7 @@ assert_workflow_named_allowed() {
     printf '<GlobalConfig></GlobalConfig>\n' > "${T}/.globalconfig"
     git -C "${T}" add .pre-commit-config.yaml .globalconfig
     run_hook_as_hooks_repo "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  .globalconfig\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" .globalconfig
 }
 
 @test "staging global.json in non-hooks repo is now rejected" {
@@ -662,9 +642,7 @@ assert_workflow_named_allowed() {
     printf 'check-sourced=false\n' > "${T}/.shellcheckrc"
     git -C "${T}" add .pre-commit-config.yaml .shellcheckrc
     run_hook_as_hooks_repo "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  .shellcheckrc\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" .shellcheckrc
 }
 
 @test "staging global.json in hooks repo is rejected by the linter config guard" {
@@ -674,9 +652,7 @@ assert_workflow_named_allowed() {
     printf '{"sdk":{"version":"8.0.0"}}\n' > "${T}/global.json"
     git -C "${T}" add .pre-commit-config.yaml global.json
     run_hook_as_hooks_repo "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  global.json\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" global.json
 }
 
 # ── hooks-repo protected file guard ──────────────────────────────────────────
@@ -710,9 +686,7 @@ assert_workflow_named_allowed() {
     printf '# local notes\n' > "${T}/ai/local/notes.instructions.md"
     git -C "${T}" add .pre-commit-config.yaml ai/local/notes.instructions.md
     run_hook_as_hooks_repo "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Protected files cannot be added or changed:"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  ai/local/notes.instructions.md\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_guard_rejected "Protected files cannot be added or changed:" "${status}" "${output}" ai/local/notes.instructions.md
 }
 
 # ── linter config guard: .gitignore and CONTRIBUTING.md ───────────────────────
@@ -763,9 +737,7 @@ assert_workflow_named_allowed() {
     printf '# Contributing\n' > "${T}/CONTRIBUTING.md"
     git -C "${T}" add .pre-commit-config.yaml CONTRIBUTING.md
     run_hook_as_hooks_repo "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  CONTRIBUTING.md\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" CONTRIBUTING.md
 }
 
 @test "staging root CONTRIBUTING.md in cs-template passes (whitelisted)" {
@@ -820,9 +792,7 @@ assert_workflow_named_allowed() {
     printf 'bin/\nobj/\n' > "${T}/.gitignore"
     git -C "${T}" add .pre-commit-config.yaml .gitignore
     run_hook_as_hooks_repo "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  .gitignore\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" .gitignore
 }
 
 # ── maintain-in-repo ownership (workflow/action files) ───────────────────────
@@ -1269,9 +1239,7 @@ assert_workflow_named_allowed() {
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
     git -C "${T}" rm --quiet tool.yml
     run_hook_all_files "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n'"  tool.yml"$'\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" tool.yml
 }
 
 # ── linter config guard: scanner configs, .gitattributes, .yamllint.yml ───────

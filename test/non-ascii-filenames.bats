@@ -105,9 +105,7 @@ assert_shim_called() {
     printf 'root = true\n' > "${T}/dócs/.editorconfig"
     git -C "${T}" add -- dócs/.editorconfig
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
-    [[ "${output}" == *"Linter/style config files cannot be added, changed, or deleted:"* ]]
-    [[ "${output}" == *"dócs/.editorconfig"* ]]
+    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" dócs/.editorconfig
 }
 
 @test "hook re-stages a sqlfluff fix to a SQL file with a C-quoted name" {
