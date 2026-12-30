@@ -104,8 +104,7 @@ assert_shim_called() {
     mkdir -p "${T}/dócs"
     printf 'root = true\n' > "${T}/dócs/.editorconfig"
     git -C "${T}" add -- dócs/.editorconfig
-    run_hook "${T}"
-    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" dócs/.editorconfig
+    assert_linter_config_guard_rejects "${T}" dócs/.editorconfig
 }
 
 @test "hook re-stages a sqlfluff fix to a SQL file with a C-quoted name" {

@@ -452,6 +452,22 @@ assert_guard_rejected() {
     done
 }
 
+# Runs the hook in the repo $1 and asserts the linter config guard rejects the
+# staged change to every other argument (file paths relative to the repo root).
+assert_linter_config_guard_rejects() {
+    run_hook "$1"
+    shift
+    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" "$@"
+}
+
+# Runs the hook in the repo $1 and asserts the guard on files maintained in
+# another repo rejects the staged change to the workflow or action file $2 (a
+# path relative to the repo root).
+assert_maintained_elsewhere_guard_rejects() {
+    run_hook "$1"
+    assert_guard_rejected "Workflow/action files maintained in another repo cannot be added, changed, or deleted:" "${status}" "${output}" "$2"
+}
+
 # Creates an isolated git repository in BATS_TEST_TMPDIR on the given branch
 # (default: feature/acceptance-test) and prints its path. Configured with a
 # valid identity and GPG signing key so check-identity passes by default;
