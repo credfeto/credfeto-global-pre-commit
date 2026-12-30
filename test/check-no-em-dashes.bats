@@ -381,8 +381,7 @@ require_locale() {
     commit_without_hooks "${T}" notes.md > /dev/null
     printf 'old %s\nplain edited\n' "${EM}" > "${T}/notes.md"
     git -C "${T}" add -- notes.md
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
 
 @test "hook --all-files rejects a tracked file holding an en dash" {
