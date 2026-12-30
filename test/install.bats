@@ -35,13 +35,15 @@ setup() {
     cp "${REPO_DIR}/install" "${STAGE}/install"
     cp -R "${REPO_DIR}/src" "${STAGE}/src"
     local _stub
-    for _stub in check-setup acceptance-test; do
+    # Sort order: alphabetical, ascending, case-insensitive
+    for _stub in acceptance-test check-setup; do
         printf '#!/bin/sh\nexit 0\n' > "${STAGE}/${_stub}"
         chmod +x "${STAGE}/${_stub}"
     done
     write_fake_verify_install
     # The real dependency step can run git as the user (the nvm installer on
     # Debian), so the stub does too and records that git worked.
+    # Sort order: alphabetical, ascending, case-insensitive
     for _stub in install-deps-arch install-deps-debian; do
         cat > "${STAGE}/${_stub}" <<'EOF'
 #!/bin/sh
@@ -407,6 +409,7 @@ open_src_directories() {
     chmod o+rx "${STAGE}/src" "${STAGE}/src/hooks" "${STAGE}/src/scripts"
 }
 
+# Sort order: the order git runs the hooks for a commit and push
 LISTED_HOOKS="pre-commit commit-msg pre-push"
 
 @test "system install makes the hooks of a checkout made under umask 027 readable and executable by all users" {
@@ -636,6 +639,7 @@ LISTED_HOOKS="pre-commit commit-msg pre-push"
     [ ! -e "${FAKE_SYSTEM_GITCONFIG}" ]
 }
 
+# Sort order: the order install links the wrappers in
 WRAPPER_LINKS="run-eslint run-stylelint run-bats run-pylint"
 
 # Prints a PATH holding the fakes and only the host tools the installer and
@@ -647,6 +651,7 @@ path_without_go() {
     for _tool in "${FAKE_BIN}"/*; do
         [ "$(basename "${_tool}")" = go ] || ln -s "${_tool}" "${_dir}/"
     done
+    # Sort order: alphabetical, ascending, case-insensitive
     for _tool in cat cut dirname find grep install ln mkdir stat tr true; do
         link_host_tool "${_tool}" "${_dir}" || return 1
     done
