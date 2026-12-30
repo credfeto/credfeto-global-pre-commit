@@ -85,5 +85,6 @@ PRIVATE_LOCK='{
     T="$(make_repo feature/clean-lock-unknown-arg-test)"
     cd "${T}"
     run "${SCRIPT}" --bogus
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"unknown argument: --bogus"* ]] || fail_with_run_output "${status}" "${output}" 1
 }

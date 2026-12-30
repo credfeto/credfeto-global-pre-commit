@@ -16,7 +16,8 @@ load test_helper
     printf '# test\n' > "${T}/README.md"
     git -C "${T}" add .pre-commit-config.yaml README.md
     run bash -c 'cd "$1" && unset CLAUDECODE && env PATH="$2" HOME="$3" sh "$4"' _ "${T}" "${TEST_PATH}" "${FAKE_HOME}" "${HOOK}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"dotnet found at \$HOME/.dotnet/dotnet"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "dotnet at wrong path is rejected" {
@@ -32,7 +33,8 @@ load test_helper
     printf '# test\n' > "${T}/README.md"
     git -C "${T}" add .pre-commit-config.yaml README.md
     run bash -c 'cd "$1" && unset CLAUDECODE && sh "$2"' _ "${T}" "${HOOK}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"dotnet resolves to ${_ACTUAL_DOTNET_REAL} but must be at /usr/share/dotnet/dotnet"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "dotnet at correct path passes" {
