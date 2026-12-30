@@ -286,8 +286,8 @@ is_owner_line_ignored() {
 # as its owner. Used to exempt a file from is_protected_everywhere_file's
 # blanket block when this repo is the one actually responsible for
 # maintaining it; it has no effect on a file that never
-# carries the comment, which stays unconditionally blocked as before, or on a
-# file is_owner_line_ignored lists.
+# carries the comment, which stays unconditionally blocked, or on a file
+# is_owner_line_ignored lists.
 is_maintained_by_current_repo() {
     [ -n "$CURRENT_REPO_NAME" ] || return 1
     is_owner_line_ignored "$1" && return 1
@@ -432,8 +432,8 @@ is_maintained_elsewhere() {
 }
 
 # ── Mode selection ────────────────────────────────────────────────────────────
-# Default MODE=commit reproduces today's staged-only, abort-on-empty behaviour
-# completely unchanged. MODE=all-files is an explicit baseline/CI mode
+# Default MODE=commit picks its checks from the staged files, and aborts when
+# nothing is staged (unless amending). MODE=all-files is a baseline/CI mode
 # (invoked as `pre-commit --all-files`): it runs every category check against
 # the full tracked tree (git ls-files) regardless of what is staged, and skips
 # the guards that only make sense mid-commit (empty-stage abort, branch check,
@@ -526,9 +526,10 @@ die_with_files() {
 # protected whatever their name. A file this repo
 # is the declared "Maintain in repo:" owner of (is_maintained_by_current_repo,
 # which ignores the line in the files is_owner_line_ignored lists),
-# or is explicitly whitelisted for (is_explicitly_whitelisted), is exempted --
-# has no effect on the many entries below that never carry that comment or a
-# whitelist entry, which stay unconditionally blocked.
+# or is explicitly whitelisted for (is_explicitly_whitelisted), is exempted.
+# That has no effect on the many entries in is_protected_everywhere_file that
+# never carry that comment or a whitelist entry, which stay unconditionally
+# blocked.
 LINTER_CONFIG_CHANGES=""
 while IFS= read -r _entry && IFS= read -r f; do
     is_linter_config_violation "$_entry" "$f" && LINTER_CONFIG_CHANGES="${LINTER_CONFIG_CHANGES}${f}
@@ -572,8 +573,8 @@ fi
 cd "$REPO_ROOT" || die "cannot cd to repo root"
 
 # CHECK_FILES is the file-list category checks below key off: staged files in
-# commit mode (unchanged), or every tracked file in all-files mode, read
-# NUL-separated for the reason given above ALL_STAGED.
+# commit mode, or every tracked file in all-files mode, read NUL-separated for
+# the reason given above ALL_STAGED.
 if [ "$MODE" = "all-files" ]; then
     CHECK_FILES=$(git ls-files -z | tr '\000' '\n')
 else
