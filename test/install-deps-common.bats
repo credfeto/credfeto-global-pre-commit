@@ -1064,6 +1064,8 @@ run_actionlint_strict() {
         run_helper install_shared_actionlint
 
     [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"failed to fetch the latest actionlint version"* ]] \
+        || fail_with_run_output "${status}" "${output}" 1
     [[ "${output}" != *"retrying"* ]] || fail_with_run_output "${status}" "${output}" "no retry warning"
     [ "$(wc -l < "${CURL_ARGV_LOG}")" -eq 1 ] || fail_test "curl called more than once: $(cat "${CURL_ARGV_LOG}")"
 }

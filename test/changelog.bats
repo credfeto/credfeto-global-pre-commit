@@ -320,5 +320,6 @@ CHANGELOG_EOF
     T="$(make_repo feature/changelog-unknown-arg-test)"
     run bash -c 'cd "$1" && env PATH="$2:$3" sh "$4" --bogus' \
         _ "${T}" "${FAKE_BIN}" "${TEST_PATH}" "${CHECK_CHANGELOG}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"unknown argument: --bogus"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
