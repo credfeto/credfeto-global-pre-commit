@@ -127,6 +127,11 @@ classify() {
                 err "$_file: shellcheck was killed (exit 137), possibly by the system for using too much memory; the file was not checked"
             fi
             ;;
+        # The ulimit -v fallback could not set the memory cap, or timeout itself
+        # failed; each has already printed why.
+        125)
+            err "$_file: shellcheck was not run because a cap could not be applied (exit 125); see the message above; the file was not checked"
+            ;;
         # The shell (or timeout or prlimit) could not execute shellcheck: it
         # is missing, not executable or its dynamic loader failed. A very small
         # memory cap can also stop the loader mapping the shared libraries, and
