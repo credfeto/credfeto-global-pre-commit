@@ -321,18 +321,20 @@ require_locale() {
     [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
 }
 
+@test "this repository holds no em or en dash outside ai/global/" {
+    git -C "${REPO_DIR}" rev-parse --git-dir > /dev/null 2>&1 || skip "REPO_DIR is not a git checkout"
+    run_check "${REPO_DIR}" --all-files
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+# ── src/scripts/check-no-em-dashes: unknown argument ─────────────────────────
+
 @test "check-no-em-dashes rejects an unknown argument" {
     local T
     T="$(make_repo feature/dashes-bad-arg)"
     run_check "${T}" --bogus
     [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
     [[ "${output}" == *"unknown argument: --bogus"* ]]
-}
-
-@test "this repository holds no em or en dash outside ai/global/" {
-    git -C "${REPO_DIR}" rev-parse --git-dir > /dev/null 2>&1 || skip "REPO_DIR is not a git checkout"
-    run_check "${REPO_DIR}" --all-files
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
 }
 
 # ── Locale independence ──────────────────────────────────────────────────────

@@ -60,7 +60,7 @@ assert_shim_called() {
         fail_with_run_output "$3" "$4" 0
 }
 
-# ── src/hooks/pre-commit category detection ──────────────────────────────────
+# ── src/hooks/pre-commit ─────────────────────────────────────────────────────
 
 @test "hook detects a staged JS file with a C-quoted name and runs npm test" {
     local T _shim_dir
