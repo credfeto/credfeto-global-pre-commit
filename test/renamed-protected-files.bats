@@ -22,16 +22,14 @@ stage_rename() {
     local T
     T="$(make_repo feature/rename-contributing-test)"
     stage_rename "${T}" CONTRIBUTING.md other.md '# Contributing'
-    run_hook "${T}"
-    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" CONTRIBUTING.md
+    assert_linter_config_guard_rejects "${T}" CONTRIBUTING.md
 }
 
 @test "renaming a file out of .github/linters/ is rejected by the linter config guard" {
     local T
     T="$(make_repo feature/rename-linters-folder-test)"
     stage_rename "${T}" .github/linters/custom.txt docs/custom.txt 'rule: on'
-    run_hook "${T}"
-    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" .github/linters/custom.txt
+    assert_linter_config_guard_rejects "${T}" .github/linters/custom.txt
 }
 
 @test "renaming CONTRIBUTING.md away in cs-template is allowed (whitelisted)" {
@@ -47,8 +45,7 @@ stage_rename() {
     T="$(make_repo feature/rename-other-workflow-test)"
     git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
     stage_rename "${T}" .github/workflows/test.yml .github/workflows/renamed.yml $'---\n# Maintain in repo: owner-repo\nname: test'
-    run_hook "${T}"
-    assert_guard_rejected "Workflow/action files maintained in another repo cannot be added, changed, or deleted:" "${status}" "${output}" .github/workflows/test.yml
+    assert_maintained_elsewhere_guard_rejects "${T}" .github/workflows/test.yml
 }
 
 @test "renaming an ai/local/*.md away in hooks repo is rejected" {
