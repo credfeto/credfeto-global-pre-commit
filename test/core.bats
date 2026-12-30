@@ -1111,7 +1111,8 @@ assert_workflow_named_allowed() {
 
 @test "symlinks into .github/linters/ with unusual names are rejected" {
     local T
-    local -a _links=(-tool.yml "my tool.yml" "*.yml" 'to\col.yml' tóol.yml)
+    # Sort order: alphabetical, ascending, case-insensitive
+    local -a _links=("*.yml" -tool.yml "my tool.yml" 'to\col.yml' tóol.yml)
     local _link
     T="$(make_linked_config_repo)"
     for _link in "${_links[@]}"; do
