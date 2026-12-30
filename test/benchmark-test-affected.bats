@@ -220,6 +220,8 @@ WIDGETS_BENCH_REL="Foo.Widgets.Benchmark.Tests/Foo.Widgets.Benchmark.Tests.cspro
     local T _name
     T="$(make_bench_repo)"
     write_fixture "${T}"
+    # Sort order: the order the test's name lists the variants in, then upper
+    # case, then no name before Benchmark
     for _name in \
         Foo.Gadgets.BenchMark.Tests \
         Foo.Gadgets.Bench.Tests \
