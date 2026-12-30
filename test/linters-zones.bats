@@ -108,7 +108,7 @@ run_zone_hook() {
 
     run_zone_hook "${T}" zones/lan.db
 
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    assert_rejected_by check-zone-files "${status}" "${output}"
     [[ "${output}" == *"named-checkzone rejected zones/lan.db (zone lan)"* ]]
     [[ "${output}" == *"zones/lan.db:5: unknown RR type 'BAD'"* ]]
 }
@@ -121,7 +121,7 @@ run_zone_hook() {
 
     run_zone_hook "${T}" zones/lan.db
 
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    assert_rejected_by check-zone-files "${status}" "${output}"
     [[ "${output}" == *"zones/lan.db:5: nas-01.storage.lan. is a multi-label name in the lan. zone; move it to the storage.lan. zone"* ]]
 }
 
@@ -134,7 +134,7 @@ run_zone_hook() {
 
     run_zone_hook "${T}" zones/lan.db zones/dns.lan.db
 
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    assert_rejected_by check-zone-files "${status}" "${output}"
     [[ "${output}" == *"zones/lan.db:5: dns-06.lan. has A but dns-06.dns.lan. is a host in zones/dns.lan.db"* ]]
 }
 
@@ -147,7 +147,7 @@ run_zone_hook() {
 
     run_zone_hook "${T}" zones/lan.db zones/servers.db
 
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    assert_rejected_by check-zone-files "${status}" "${output}"
     grep -Fqx 'dns.lan zones/servers.db' "${CHECKZONE_LOG}"
     [[ "${output}" == *"dns-06.lan. has A but dns-06.dns.lan. is a host in zones/servers.db"* ]]
 }
@@ -214,7 +214,7 @@ run_zone_hook() {
 
     run_zone_hook "${T}" zones/dns.lan.db zones/servers.db
 
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    assert_rejected_by check-zone-files "${status}" "${output}"
     [[ "${output}" == *"zones/servers.db: zone dns.lan is also defined by zones/dns.lan.db"* ]]
 }
 
@@ -268,7 +268,7 @@ run_zone_hook() {
 
     run_zone_hook "${T}" zones/lan.db
 
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    assert_rejected_by check-zone-files "${status}" "${output}"
     [[ "${output}" == *"named-checkzone not installed"* ]]
     [[ "${output}" == *"nas-01.storage.lan. is a multi-label name"* ]]
 }

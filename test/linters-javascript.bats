@@ -26,7 +26,7 @@ load test_helper
     printf 'var unused = 1;\n' > "${T}/bad.js"
     git -C "${T}" add .pre-commit-config.yaml bad.js
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by eslint "${status}" "${output}"
 }
 
 @test "clean JavaScript passes" {
@@ -72,7 +72,7 @@ load test_helper
     printf 'a {}\n' > "${T}/bad.css"
     git -C "${T}" add .pre-commit-config.yaml package.json bad.css
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by stylelint "${status}" "${output}"
 }
 
 @test "valid CSS passes" {

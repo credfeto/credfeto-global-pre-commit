@@ -65,7 +65,7 @@ TRIVY_CONFIG='repos:
 EOF
     git -C "${T}" add .pre-commit-config.yaml package-lock.json
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by trivy "${status}" "${output}"
 }
 
 @test "package-lock.json with no third-party dependencies passes trivy" {
