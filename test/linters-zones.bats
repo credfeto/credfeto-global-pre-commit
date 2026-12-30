@@ -46,8 +46,8 @@ setup() {
     TOOLS_DIR="${BATS_TEST_TMPDIR}/tools"
     CHECKZONE_LOG="${BATS_TEST_TMPDIR}/named-checkzone.log"
     mkdir -p "${STUB_DIR}" "${TOOLS_DIR}"
-    # Sorted alphabetically.
     local _tool
+    # Sort order: alphabetical, ascending, case-insensitive
     for _tool in awk basename cat cut dirname env git grep head ln mkdir mktemp pre-commit python3 rm sed sh tr wc; do
         link_host_tool "${_tool}" "${TOOLS_DIR}" || return 1
     done

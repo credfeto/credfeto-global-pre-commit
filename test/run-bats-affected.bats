@@ -40,13 +40,15 @@ make_affected_repo() {
     write_marker_test "${_t}/test/alias-tool.bats" marker-alias "no references"
     printf 'helper() { true; }\n' > "${_t}/test/test_helper.bash"
     local _script
-    for _script in alpha-tool.sh base-tool.sh shared-tool.sh "my script.sh" orphan.sh lib/util-lib.sh; do
+    # Sort order: alphabetical, ascending, case-insensitive
+    for _script in alpha-tool.sh base-tool.sh lib/util-lib.sh "my script.sh" orphan.sh shared-tool.sh; do
         printf '#!/bin/sh\necho hello\n' > "${_t}/src/scripts/${_script}"
     done
     ln -s base-tool.sh "${_t}/src/scripts/alias-tool.sh"
     printf '%s' "${_t}"
 }
 
+# Sort order: the order make_affected_repo writes the marker tests in
 ALL_MARKERS=(marker-alpha marker-beta marker-gamma marker-delta marker-odd marker-unicode marker-util marker-base marker-alias)
 
 # assert_ran_only <status> <output> <marker>...
