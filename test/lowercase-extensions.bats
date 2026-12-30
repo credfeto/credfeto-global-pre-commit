@@ -295,8 +295,7 @@ make_empty_config_repo() {
     git -C "${T}" rm --quiet -- Foo.TXT
     printf 'changed\n' > "${T}/plain.txt"
     git -C "${T}" add -- plain.txt
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
 
 @test "hook rejects a staged lower-case dotsettings file" {
@@ -315,6 +314,5 @@ make_empty_config_repo() {
     T="$(make_empty_config_repo feature/lowercase-extensions-hook-dotsettings)"
     printf 'hello\n' > "${T}/Foo.slnx.DotSettings"
     git -C "${T}" add -- Foo.slnx.DotSettings
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
