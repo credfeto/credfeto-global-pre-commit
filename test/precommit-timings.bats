@@ -9,6 +9,7 @@ load test_helper
 
 TIMINGS_LIB="${REPO_DIR}/src/scripts/lib/precommit-timings.sh"
 COMMIT_MSG_HOOK="${HOOKS_DIR}/commit-msg"
+# Sort order: the same order as PRECOMMIT_TIMINGS_STEPS, entry for entry.
 TRAILER_STEPS="check-identity check-merge-commits check-ignored-files check-funfair-props clean-package-lock-registry pre-commit check-changelog check-benchmark-project-names buildcheck buildtest npm-test tsqllint sqlfluff cfn-lint"
 
 # run_lib <script>

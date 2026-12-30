@@ -104,7 +104,7 @@ BATS_TRIGGER_CONFIG="$(bats_hook_config "${REPO_DIR}/src/scripts/run-bats")"
     git -C "${T}" remote add origin "git@github.com:acme/widget.git"
     # Deliberately short and flat, like a real XDG_RUNTIME_DIR (e.g.
     # /run/user/1000), not nested under BATS_TEST_TMPDIR, which would make it
-    # unrealistically long and risk tripping the #169 length safety net below.
+    # unrealistically long and risk tripping the sun_path length fallback.
     _fake_xdg="$(mktemp -d /tmp/xdg.XXXXXX)"
     printf '%s\n' "${BATS_TRIGGER_CONFIG}" > "${T}/.pre-commit-config.yaml"
     mkdir -p "${T}/test"
@@ -127,7 +127,7 @@ BATS_TRIGGER_CONFIG="$(bats_hook_config "${REPO_DIR}/src/scripts/run-bats")"
     T="$(make_repo feature/xdg-local)"
     # Deliberately short and flat, like a real XDG_RUNTIME_DIR (e.g.
     # /run/user/1000), not nested under BATS_TEST_TMPDIR, which would make it
-    # unrealistically long and risk tripping the #169 length safety net below.
+    # unrealistically long and risk tripping the sun_path length fallback.
     _fake_xdg="$(mktemp -d /tmp/xdg.XXXXXX)"
     printf '%s\n' "${BATS_TRIGGER_CONFIG}" > "${T}/.pre-commit-config.yaml"
     mkdir -p "${T}/test"
@@ -148,8 +148,8 @@ BATS_TRIGGER_CONFIG="$(bats_hook_config "${REPO_DIR}/src/scripts/run-bats")"
     require_tools bats pre-commit
     local T _fake_xdg
     T="$(make_repo feature/xdg-too-long)"
-    # A realistic-length owner/repo pair (matches the credfeto/credfeto-orchestrator
-    # case from #169) combined with a short, realistic XDG_RUNTIME_DIR is enough
+    # A realistic-length owner/repo pair (a real repo whose socket-binding tests
+    # hit this limit) combined with a short, realistic XDG_RUNTIME_DIR is enough
     # to exceed the reserved AF_UNIX headroom on its own.
     git -C "${T}" remote add origin "git@github.com:credfeto/credfeto-orchestrator.git"
     _fake_xdg="$(mktemp -d /tmp/xdg.XXXXXX)"
@@ -207,7 +207,7 @@ BATS_TRIGGER_CONFIG="$(bats_hook_config "${REPO_DIR}/src/scripts/run-bats")"
     require_tools bats pre-commit
     local T _stripped_path
     T="$(make_repo feature/bare-name-path-test)"
-    # Reproduces #173: entry is a bare command name (as in the real
+    # The entry is a bare command name (as in the real
     # src/.pre-commit-config.yaml), and PATH is stripped of every directory
     # that could resolve it (the repo's own src/scripts, and any install
     # symlink dir such as ~/.local/bin); only the hook's own PATH= prepend
@@ -359,6 +359,7 @@ assert_bats_not_invoked() {
     require_tools bats pre-commit
     local T shebang
     T="$(make_trigger_repo false)"
+    # Sort order: alphabetical, ascending, case-insensitive
     for shebang in '#!/usr/bin/env -S bash' '#!/usr/local/bin/bash'; do
         stage_and_run_bats_hook "${T}" tool "${shebang}"$'\necho hello\n'
         assert_fixture_failed "${status}" "${output}" || { printf '# shebang: %s\n' "${shebang}" >&3; return 1; }

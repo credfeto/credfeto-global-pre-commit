@@ -98,7 +98,7 @@ CHECK_TOML_CONFIG='repos:
     printf 'FOO=bar\nFOO=baz\n' > "${T}/.env.example"
     git -C "${T}" add .pre-commit-config.yaml .env.example
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by dotenv-linter "${status}" "${output}"
 }
 
 @test "valid .env.example passes" {
@@ -122,7 +122,7 @@ CHECK_TOML_CONFIG='repos:
     printf '<root><child></root>\n' > "${T}/data.xml"
     git -C "${T}" add .pre-commit-config.yaml data.xml
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by xmllint "${status}" "${output}"
 }
 
 @test "well-formed XML passes" {
@@ -146,7 +146,7 @@ CHECK_TOML_CONFIG='repos:
     printf '# Test\n\nVisit http://example.com for details.\n' > "${T}/README.md"
     git -C "${T}" add .pre-commit-config.yaml README.md
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by markdownlint "${status}" "${output}"
 }
 
 @test "valid Markdown file passes markdownlint" {
@@ -170,7 +170,7 @@ CHECK_TOML_CONFIG='repos:
     printf 'key: [unclosed\n' > "${T}/bad.yaml"
     git -C "${T}" add .pre-commit-config.yaml bad.yaml
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-yaml "${status}" "${output}"
 }
 
 @test "syntactically valid YAML passes check-yaml" {
@@ -194,7 +194,7 @@ CHECK_TOML_CONFIG='repos:
     printf '%s\n' '---' 'key: value   ' > "${T}/bad.yaml"
     git -C "${T}" add .pre-commit-config.yaml bad.yaml
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by yamllint "${status}" "${output}"
 }
 
 @test "style-compliant YAML passes yamllint" {
@@ -218,7 +218,7 @@ CHECK_TOML_CONFIG='repos:
     printf '<root><child></root>\n' > "${T}/data.xml"
     git -C "${T}" add .pre-commit-config.yaml data.xml
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-xml "${status}" "${output}"
 }
 
 @test "well-formed XML passes check-xml" {
@@ -242,7 +242,7 @@ CHECK_TOML_CONFIG='repos:
     printf '{"key": "value",}\n' > "${T}/bad.json"
     git -C "${T}" add .pre-commit-config.yaml bad.json
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-json "${status}" "${output}"
 }
 
 @test "syntactically valid JSON passes check-json" {
@@ -266,7 +266,7 @@ CHECK_TOML_CONFIG='repos:
     printf 'key = "unclosed\n' > "${T}/bad.toml"
     git -C "${T}" add .pre-commit-config.yaml bad.toml
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-toml "${status}" "${output}"
 }
 
 @test "syntactically valid TOML passes check-toml" {

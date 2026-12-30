@@ -19,7 +19,7 @@ CURRENT_REPO_NAME=$(git remote get-url origin 2>/dev/null \
 PATH="$SCRIPTS_DIR:$PATH"
 export PATH
 
-# Give the hooks a UTF-8 locale whatever the caller set (#361). A caller that
+# Give the hooks a UTF-8 locale whatever the caller set. A caller that
 # runs git with LC_ALL=C or LC_ALL=POSIX (git wrappers do, to parse its output)
 # turns off Python's C-locale coercion, and Python hooks such as ansible-lint
 # then refuse to run. C.UTF-8 keeps untranslated messages and is built into
@@ -139,18 +139,20 @@ die_blocked() {
 # Protected in ALL repos: linter/style/shared config that defines conformance
 # rules and must not be modified or removed to silence a check; fix the
 # underlying issue instead. One filename (or glob) per case arm so it is
-# possible to tell by eye whether $1 matches (see issue #186; no regex).
+# possible to tell by eye whether $1 matches (no regex).
 # Path-scoped entries (a specific directory, not just a filename) are matched
 # against the full staged path; everything else is matched against the
-# basename only.
+# basename only. A symlink into .github/linters/ is protected whatever its
+# name; see is_linter_config_violation.
 is_protected_everywhere_file() {
     case "$1" in
         .clj-kondo/config.edn | */.clj-kondo/config.edn) return 0 ;;
         ai/global/*.md) return 0 ;;
         .github/linters/?*) return 0 ;;
-        # Root .gitignore only (issue #186 follow-up) -- owned by cs-template
-        # (see credfeto-gitignore-management); a nested .gitignore (e.g.
-        # src/.gitignore) is genuinely repo-specific and stays editable.
+        # Root .gitignore only -- owned by
+        # funfair-server-template (see the file's own "Maintain in repo:"
+        # line); a nested .gitignore (e.g. src/.gitignore) is genuinely
+        # repo-specific and stays editable.
         .gitignore) return 0 ;;
         # The places zizmor looks for its own config; matched by path so a
         # workflow or action named zizmor.yml or zizmor.yaml stays editable.
@@ -223,8 +225,8 @@ is_protected_everywhere_file() {
         .sqlfluffignore) return 0 ;;
         .ansible-lint-ignore) return 0 ;;
         .prettierignore) return 0 ;;
-        # -- moved here from the hooks-repo-only guard below: same gap as
-        # .globalconfig (issue #186) -- protected in every repo, not just this one.
+        # Listed here, not in the hooks-repo-only guard below, because that
+        # guard would leave them editable in every repo except this one.
         .globalconfig) return 0 ;;
         global.json) return 0 ;;
         .sqlfluff*) return 0 ;;
@@ -247,41 +249,140 @@ is_protected_hooks_repo_file() {
     return 1
 }
 
-# Prints $1's declared "# Maintain in repo: X" owner, read from its
+# Prints the repo named by the first owner line in the file content on stdin,
+# or nothing if there is none. An owner line is "# Maintain in repo: X", or
+# "// Maintain in repo: X" for a file type with no # comment (JavaScript).
+parse_maintain_owner() {
+    grep -m1 -e '^# Maintain in repo: ' -e '^// Maintain in repo: ' \
+        | sed 's|^[#/]* Maintain in repo: ||' \
+        | tr -d '[:space:]'
+}
+
+# Prints $1's declared owner (see parse_maintain_owner), read from its
 # already-committed HEAD content, never the staged content, so a commit
 # cannot rewrite the ownership comment and the file body in the same diff to
 # self-authorise. Prints nothing if $1 has no HEAD version, or its HEAD
 # version has no such comment.
 head_maintain_owner() {
     git cat-file -e "HEAD:$1" 2>/dev/null || return 0
-    git show "HEAD:$1" 2>/dev/null \
-        | grep -m1 '^# Maintain in repo: ' \
-        | sed 's/^# Maintain in repo: //' \
-        | tr -d '[:space:]'
+    git show "HEAD:$1" 2>/dev/null | parse_maintain_owner
+}
+
+# Returns 0 if $1 is a file whose "Maintain in repo:" owner line must be
+# ignored, because only is_explicitly_whitelisted decides which repo may change
+# it. Without this, any repo could edit its copy once the owner line names it.
+# Each arm covers every path is_protected_everywhere_file matches for that
+# file, at any depth where it does, even if the whitelist covers fewer.
+is_owner_line_ignored() {
+    case "$1" in
+        ai/global/*.md) return 0 ;;
+        .ai-instructions | */.ai-instructions) return 0 ;;
+        CONTRIBUTING.md | */CONTRIBUTING.md) return 0 ;;
+    esac
+    return 1
 }
 
 # Returns 0 if $1's already-committed HEAD content declares the CURRENT repo
 # as its owner. Used to exempt a file from is_protected_everywhere_file's
 # blanket block when this repo is the one actually responsible for
-# maintaining it (issue #186 follow-up); it has no effect on a file that never
-# carries the comment, which stays unconditionally blocked as before.
+# maintaining it; it has no effect on a file that never
+# carries the comment, which stays unconditionally blocked, or on a file
+# is_owner_line_ignored lists.
 is_maintained_by_current_repo() {
     [ -n "$CURRENT_REPO_NAME" ] || return 1
+    is_owner_line_ignored "$1" && return 1
     [ "$(head_maintain_owner "$1")" = "$CURRENT_REPO_NAME" ]
 }
 
-# Returns 0 if $1 is explicitly whitelisted for the current repo, for a
-# reason other than a Maintain-in-repo comment (issue #186 follow-up).
+# Prints the repo path that the symlink $1, whose target text is the blob $2,
+# resolves to when that is .github/linters or anything below it, or nothing
+# otherwise. Resolved from the text alone, so the target need not exist: a
+# relative target starts at the link's own directory, and an absolute target
+# or one that climbs out of the repo is never inside the folder. A target that
+# is itself a symlink, or is reached through one, is not followed any further.
+linters_link_target() {
+    _rest=$(git cat-file blob "$2" 2>/dev/null)
+    case "$_rest" in
+        /*) return 0 ;;
+    esac
+    case "$1" in
+        */*) _rest="${1%/*}/$_rest" ;;
+    esac
+    _resolved=""
+    while [ -n "$_rest" ]; do
+        _segment="${_rest%%/*}"
+        case "$_rest" in
+            */*) _rest="${_rest#*/}" ;;
+            *) _rest="" ;;
+        esac
+        case "$_segment" in
+            "" | .) ;;
+            ..)
+                [ -n "$_resolved" ] || return 0
+                _resolved="${_resolved%/*}"
+                ;;
+            *) _resolved="$_resolved/$_segment" ;;
+        esac
+    done
+    case "$_resolved" in
+        /.github/linters | /.github/linters/*) printf '%s\n' "${_resolved#/}" ;;
+    esac
+}
+
+# Returns 0 (violation) if the staged change to $2, described by $1 (its
+# "git diff --raw" fields: old mode, new mode, old blob, new blob, status),
+# touches a protected linter config this repo may not change. That is a file
+# is_protected_everywhere_file lists, or a symlink into .github/linters/ in
+# either the HEAD or the staged version.
 #
-# ai/global/*.md and .ai-instructions are whitelisted for cs-template only:
-# it is the canonical source both are authored in and distributed from.
+# A link has no owner line, so its target's is read, from HEAD. A repoint must
+# own both the old and the new target: checking only the new one would let a
+# repo take over another repo's link by pointing it at a file it owns, and
+# checking only the old one would let it link to a file it does not own.
+#
+# The link rule comes on top of the rule for the path's own name: a whitelisted
+# name does not free a link to another repo's file, and a protected regular
+# file is not freed by replacing it with a link to a file this repo owns.
+is_linter_config_violation() {
+    _path="$2"
+    # shellcheck disable=SC2086  # $1 is modes, hashes and a letter; word-splitting is intentional.
+    set -- $1
+    _head_target=""
+    _staged_target=""
+    [ "$1" = ":120000" ] && _head_target=$(linters_link_target "$_path" "$3")
+    [ "$2" = "120000" ] && _staged_target=$(linters_link_target "$_path" "$4")
+
+    if [ -n "$_head_target" ] && ! is_maintained_by_current_repo "$_head_target"; then
+        return 0
+    fi
+    if [ -n "$_staged_target" ] && ! is_maintained_by_current_repo "$_staged_target"; then
+        return 0
+    fi
+
+    is_protected_everywhere_file "$_path" || return 1
+    is_explicitly_whitelisted "$_path" && return 1
+    is_owner_line_ignored "$_path" && return 0
+    # A link in HEAD that got this far has an owned target.
+    [ -n "$_head_target" ] && return 1
+    ! is_maintained_by_current_repo "$_path"
+}
+
+# Returns 0 if $1 is explicitly whitelisted for the current repo, for a
+# reason other than a Maintain-in-repo comment.
+#
+# ai/global/*.md and the root .ai-instructions are whitelisted for cs-template
+# only: it is the canonical source both are authored in and distributed from.
 # funfair-server-template and funfair-treasury-reporting only ever receive
 # them via the sync, never author them, so they are deliberately not
-# whitelisted here and stay blocked, unlike the old template-only guard's
-# exemption for all three.
+# whitelisted here. The template-only guard further down exempts those two
+# repos, so there the linter config guard is the only one that blocks them.
+# A nested .ai-instructions is not whitelisted, so it is blocked in every repo.
 #
 # CONTRIBUTING.md (at any depth) is likewise whitelisted for cs-template only.
-# It is Markdown, so it cannot carry a "# Maintain in repo:" comment.
+#
+# A "Maintain in repo:" owner line in any of these files has no effect
+# (is_owner_line_ignored), so every other repo stays blocked whatever the file
+# contains.
 is_explicitly_whitelisted() {
     case "$1" in
         ai/global/*.md | .ai-instructions) [ "$CURRENT_REPO_NAME" = "cs-template" ] ;;
@@ -322,10 +423,7 @@ is_maintained_elsewhere() {
 
     case "$CURRENT_REPO_NAME" in
         *-template)
-            _staged_owner=$(git show ":$1" 2>/dev/null \
-                | grep -m1 '^# Maintain in repo: ' \
-                | sed 's/^# Maintain in repo: //' \
-                | tr -d '[:space:]')
+            _staged_owner=$(git show ":$1" 2>/dev/null | parse_maintain_owner)
             [ "$_staged_owner" = "$CURRENT_REPO_NAME" ] && return 1
             return 0
             ;;
@@ -334,8 +432,8 @@ is_maintained_elsewhere() {
 }
 
 # ── Mode selection ────────────────────────────────────────────────────────────
-# Default MODE=commit reproduces today's staged-only, abort-on-empty behaviour
-# completely unchanged. MODE=all-files is an explicit baseline/CI mode
+# Default MODE=commit picks its checks from the staged files, and aborts when
+# nothing is staged (unless amending). MODE=all-files is a baseline/CI mode
 # (invoked as `pre-commit --all-files`): it runs every category check against
 # the full tracked tree (git ls-files) regardless of what is staged, and skips
 # the guards that only make sense mid-commit (empty-stage abort, branch check,
@@ -379,7 +477,7 @@ finish_commit() {
 # Abort immediately if nothing is staged; this prevents accidental empty commits.
 # Skipped in all-files mode, which is expected to run against a clean tree,
 # and skipped for a --amend (see is_amend above), which legitimately has
-# nothing staged when only the commit message is being changed (issue #195).
+# nothing staged when only the commit message is being changed.
 #
 # Every git file list in this hook is read NUL-separated (-z) and only then
 # turned into the newline-separated list its consumers loop over, because sh
@@ -388,39 +486,60 @@ finish_commit() {
 # character, and by default (core.quotePath) any non-ASCII byte too, and an
 # extension or basename match against the quoted form ("t\303\251st.js",
 # quotes included) silently misses the file. A name containing a newline
-# still splits into two entries here; such names are not supported.
-ALL_STAGED=$(git diff --cached --name-only -z | tr '\000' '\n')
+# still splits into two entries in those lists; such names are not supported.
+#
+# STAGED_ENTRIES holds two lines per staged file: its "git diff --raw" fields
+# (modes, blobs and status, so the linter config guard can spot a symlink
+# without running git for every file), then its name. A newline in a name is
+# shown as "?" here, because one left in would shift every later pair and hide
+# the entries after it from the guards.
+#
+# --no-renames lists a rename as a deletion of its old name plus an addition
+# of its new one, whatever the caller's diff.renames says. Rename detection
+# would list only the new name, so the guards below would never see a
+# protected file being renamed away.
+STAGED_ENTRIES=$(git diff --cached --raw --no-abbrev --no-renames -z | tr '\000\n' '\n?')
+ALL_STAGED=$(printf '%s\n' "$STAGED_ENTRIES" | sed -n 'n;p')
 if [ "$MODE" = "commit" ] && ! is_amend; then
     [ -z "$ALL_STAGED" ] && die "nothing is staged; commit would be empty"
 fi
+
+# die_with_files <files> <heading> <message>
+# Does nothing when <files> (one name per line) is empty; otherwise prints
+# <heading> and the names, indented and sorted, then dies with <message>.
+# Blank lines are dropped, so a list built with a trailing newline prints the
+# same as one without.
+die_with_files() {
+    [ -n "$1" ] || return 0
+    printf '\n\033[31m✗\033[0m %s\n' "$2" >&2
+    printf '%s\n' "$1" | sed -e '/^$/d' -e 's/^/  /' | sort -u >&2
+    die "$3"
+}
 
 # Block staged additions, changes, OR deletions of linter/style config files in
 # ALL repos.  These files define conformance rules and must not be modified or
 # removed to silence linter errors; fix the underlying issue instead.
 # Checked here, before the STAGED early-exit, so that a commit consisting solely
 # of a deletion of a protected file is also caught. See is_protected_everywhere_file
-# above for the actual list of protected files (issue #186). A file this repo
-# is the declared "Maintain in repo:" owner of (is_maintained_by_current_repo),
-# or is explicitly whitelisted for (is_explicitly_whitelisted), is exempted --
-# has no effect on the many entries below that never carry that comment or a
-# whitelist entry, which stay unconditionally blocked.
+# above for the actual list of protected files, and
+# is_linter_config_violation for symlinks into .github/linters/, which are
+# protected whatever their name. A file this repo
+# is the declared "Maintain in repo:" owner of (is_maintained_by_current_repo,
+# which ignores the line in the files is_owner_line_ignored lists),
+# or is explicitly whitelisted for (is_explicitly_whitelisted), is exempted.
+# That has no effect on the many entries in is_protected_everywhere_file that
+# never carry that comment or a whitelist entry, which stay unconditionally
+# blocked.
 LINTER_CONFIG_CHANGES=""
-while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    if is_protected_everywhere_file "$f" \
-        && ! is_maintained_by_current_repo "$f" \
-        && ! is_explicitly_whitelisted "$f"; then
-        LINTER_CONFIG_CHANGES="${LINTER_CONFIG_CHANGES}${f}
+while IFS= read -r _entry && IFS= read -r f; do
+    is_linter_config_violation "$_entry" "$f" && LINTER_CONFIG_CHANGES="${LINTER_CONFIG_CHANGES}${f}
 "
-    fi
 done <<EOF
-$ALL_STAGED
+$STAGED_ENTRIES
 EOF
-if [ -n "$LINTER_CONFIG_CHANGES" ]; then
-    printf '\n\033[31m✗\033[0m %s\n' "Linter/style config files cannot be added, changed, or deleted:" >&2
-    printf '%s' "$LINTER_CONFIG_CHANGES" | sed 's/^/  /' | sort -u >&2
-    die "remove linter config file changes from this commit"
-fi
+die_with_files "$LINTER_CONFIG_CHANGES" \
+    "Linter/style config files cannot be added, changed, or deleted:" \
+    "remove linter config file changes from this commit"
 
 # Block staged additions, changes, OR deletions of workflow/action files
 # maintained in another repo. See is_maintained_elsewhere above. Checked
@@ -434,11 +553,9 @@ while IFS= read -r f; do
 done <<EOF
 $ALL_STAGED
 EOF
-if [ -n "$MAINTAIN_VIOLATIONS" ]; then
-    printf '\n\033[31m✗\033[0m %s\n' "Workflow/action files maintained in another repo cannot be added, changed, or deleted:" >&2
-    printf '%s' "$MAINTAIN_VIOLATIONS" | sed 's/^/  /' | sort -u >&2
-    die "remove changes to files maintained in another repo from this commit"
-fi
+die_with_files "$MAINTAIN_VIOLATIONS" \
+    "Workflow/action files maintained in another repo cannot be added, changed, or deleted:" \
+    "remove changes to files maintained in another repo from this commit"
 
 # Only look at staged files, excluding deletions (lower-casing a diff-filter
 # letter excludes it, per git-diff(1)). Deliberately
@@ -456,8 +573,8 @@ fi
 cd "$REPO_ROOT" || die "cannot cd to repo root"
 
 # CHECK_FILES is the file-list category checks below key off: staged files in
-# commit mode (unchanged), or every tracked file in all-files mode, read
-# NUL-separated for the reason given above ALL_STAGED.
+# commit mode, or every tracked file in all-files mode, read NUL-separated for
+# the reason given above ALL_STAGED.
 if [ "$MODE" = "all-files" ]; then
     CHECK_FILES=$(git ls-files -z | tr '\000' '\n')
 else
@@ -485,9 +602,9 @@ fi
 
 # Block staged changes to files that must stay editable only in this hooks
 # repo's own checkout. See is_protected_hooks_repo_file above for the actual
-# list (issue #186 moved most of what used to be here into
-# is_protected_everywhere_file, since it was protected only in the hooks
-# repo purely by omission, not by design).
+# list. A file that must be protected in every repo belongs in
+# is_protected_everywhere_file instead, because this guard does not run
+# anywhere else.
 if [ "$REPO_ROOT" = "$HOOKS_REPO_DIR" ]; then
     PROTECTED_CHANGES=""
     while IFS= read -r f; do
@@ -497,21 +614,20 @@ if [ "$REPO_ROOT" = "$HOOKS_REPO_DIR" ]; then
     done <<EOF
 $ALL_STAGED
 EOF
-    if [ -n "$PROTECTED_CHANGES" ]; then
-        printf '\n\033[31m✗\033[0m %s\n' "Protected files cannot be added or changed:" >&2
-        printf '%s' "$PROTECTED_CHANGES" | sed 's/^/  /' | sort -u >&2
-        die "remove protected file changes from this commit"
-    fi
+    die_with_files "$PROTECTED_CHANGES" \
+        "Protected files cannot be added or changed:" \
+        "remove protected file changes from this commit"
 fi
 
 # ── Template-only files: block .ai-instructions and ai/global/ in non-template repos ──
-# NOTE: is_protected_everywhere_file() above now also unconditionally blocks
-# .ai-instructions and ai/global/*.md in EVERY repo, including the 3 exempted
-# below (issue #186 follow-up), so this exemption no longer has any effect
-# for those two patterns; it remains meaningful only for a hypothetical
-# non-.md file under ai/global/.
-# .ai-instructions and ai/global/ may only be changed in cs-template,
-# funfair-server-template, or funfair-treasury-reporting.
+# NOTE: the linter config guard above (is_protected_everywhere_file) already
+# rejects .ai-instructions and ai/global/*.md in every repo but cs-template,
+# where is_explicitly_whitelisted lets them through and this guard does not
+# apply. An owner line does not exempt them (is_owner_line_ignored). So the
+# only staged paths this guard ever rejects are non-.md files under
+# ai/global/, which the linter config guard does not list. Those may only be
+# changed in cs-template, funfair-server-template, or
+# funfair-treasury-reporting.
 if [ "$REPO_ROOT" != "$HOOKS_REPO_DIR" ]; then
     case "$CURRENT_REPO_NAME" in
         cs-template|funfair-server-template|funfair-treasury-reporting)
@@ -519,11 +635,9 @@ if [ "$REPO_ROOT" != "$HOOKS_REPO_DIR" ]; then
         *)
             TEMPLATE_ONLY_CHANGES=$(printf '%s\n' "$ALL_STAGED" \
                 | grep -E '(^|/)\.ai-instructions$|^ai/global/' || true)
-            if [ -n "$TEMPLATE_ONLY_CHANGES" ]; then
-                printf '\n\033[31m✗\033[0m %s\n' "Template-only files cannot be changed in this repository:" >&2
-                printf '%s\n' "$TEMPLATE_ONLY_CHANGES" | sed 's/^/  /' | sort -u >&2
-                die ".ai-instructions and ai/global/ may only be changed in cs-template, funfair-server-template, or funfair-treasury-reporting"
-            fi
+            die_with_files "$TEMPLATE_ONLY_CHANGES" \
+                "Template-only files cannot be changed in this repository:" \
+                ".ai-instructions and ai/global/ may only be changed in cs-template, funfair-server-template, or funfair-treasury-reporting"
             ;;
     esac
 fi
@@ -621,7 +735,7 @@ sh "$SCRIPTS_DIR/check-ascii-filenames" $MODE_ARG || die "file names must be ASC
 info "Checking for file extensions that are not lower case..."
 # shellcheck disable=SC2086  # MODE_ARG is a single flag or empty; word-splitting is intentional.
 sh "$SCRIPTS_DIR/check-lowercase-extensions" $MODE_ARG \
-    || die "file extensions must be lower case; rename the files, or add an extension that legitimately needs upper case, in its exact case, to ALLOWED_EXTENSIONS in check-lowercase-extensions"
+    || die "file extensions must be lower case, and an extension listed in ALLOWED_EXTENSIONS in check-lowercase-extensions must use its listed spelling; rename the files, or add an extension that legitimately needs upper case, in its required spelling, to ALLOWED_EXTENSIONS"
 
 info "Checking for em and en dashes..."
 # shellcheck disable=SC2086  # MODE_ARG is a single flag or empty; word-splitting is intentional.

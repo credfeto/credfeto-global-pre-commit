@@ -48,8 +48,8 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 #     starting from the pristine skeleton they have nothing to do
 #   - when FAKE_DOTNET_FAIL_ADD=1 is set in the environment, the `-a` call
 #     instead prints a distinctive stderr line and exits 1 without writing
-#     FILE, simulating a real-tool failure (e.g. the #219 root cause) so
-#     tests can assert that check-changelog surfaces it
+#     FILE, simulating a real-tool failure (e.g. the existing-file error
+#     above) so tests can assert that check-changelog surfaces it
 fake_dotnet_path() {
     local _bin="$1"
     mkdir -p "${_bin}"
@@ -142,16 +142,6 @@ setup() {
 
 # ── template repos: blank enforcement ─────────────────────────────────────────
 
-@test "blank CHANGELOG.md in a *-template repo passes" {
-    local T
-    T="$(make_repo feature/changelog-template-blank-test)"
-    git -C "${T}" remote add origin "git@github.com:credfeto/cs-template.git"
-    printf '%s\n' "${PRISTINE_CHANGELOG}" > "${T}/CHANGELOG.md"
-    git -C "${T}" add CHANGELOG.md
-    run_check_changelog "${T}" "${FAKE_BIN}"
-    [ "${status}" -eq 0 ]
-}
-
 @test "CHANGELOG.md with an entry in a *-template repo is rejected" {
     local T
     T="$(make_repo feature/changelog-template-entry-test)"
@@ -211,7 +201,7 @@ CHANGELOG_EOF
     [ "${status}" -eq 0 ]
 }
 
-@test "reference blank changelog is generated even though the fake dotnet errors on an existing file (regression guard for #219)" {
+@test "blank CHANGELOG.md in a *-template repo passes, generating the reference blank changelog even though the fake dotnet errors on an existing file (regression guard for #219)" {
     local T
     T="$(make_repo feature/changelog-template-reference-generation-test)"
     git -C "${T}" remote add origin "git@github.com:credfeto/cs-template.git"
@@ -246,6 +236,17 @@ CHANGELOG_EOF
         > "${T}/CHANGELOG.md"
     git -C "${T}" add CHANGELOG.md
     run_check_changelog "${T}" "${FAKE_BIN}"
+    [ "${status}" -eq 0 ]
+}
+
+@test "blank CHANGELOG.md whose path starts with a dash in a *-template repo passes" {
+    local T
+    T="$(make_repo feature/changelog-template-dash-path-test)"
+    git -C "${T}" remote add origin "git@github.com:credfeto/cs-template.git"
+    mkdir -p "${T}/-docs"
+    printf '%s\n' "${PRISTINE_CHANGELOG}" > "${T}/-docs/CHANGELOG.md"
+    git -C "${T}" add -- -docs/CHANGELOG.md
+    run_check_changelog "${T}" "${FAKE_BIN}" < /dev/null
     [ "${status}" -eq 0 ]
 }
 
@@ -300,17 +301,6 @@ CHANGELOG_EOF
     [[ "${output}" == *"fixed-by-fake-dotnet"* ]]
 }
 
-@test "blank CHANGELOG.md whose path starts with a dash in a *-template repo passes" {
-    local T
-    T="$(make_repo feature/changelog-template-dash-path-test)"
-    git -C "${T}" remote add origin "git@github.com:credfeto/cs-template.git"
-    mkdir -p "${T}/-docs"
-    printf '%s\n' "${PRISTINE_CHANGELOG}" > "${T}/-docs/CHANGELOG.md"
-    git -C "${T}" add -- -docs/CHANGELOG.md
-    run_check_changelog "${T}" "${FAKE_BIN}" < /dev/null
-    [ "${status}" -eq 0 ]
-}
-
 @test "all-files mode runs the *-template blank-check against an unstaged CHANGELOG.md" {
     local T
     T="$(make_repo feature/changelog-allfiles-template-blank-test)"
@@ -325,10 +315,13 @@ CHANGELOG_EOF
     [[ "${output}" == *"must keep CHANGELOG.md blank"* ]]
 }
 
+# ── unknown argument ──────────────────────────────────────────────────────────
+
 @test "check-changelog rejects an unknown argument" {
     local T
     T="$(make_repo feature/changelog-unknown-arg-test)"
     run bash -c 'cd "$1" && env PATH="$2:$3" sh "$4" --bogus' \
         _ "${T}" "${FAKE_BIN}" "${TEST_PATH}" "${CHECK_CHANGELOG}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"unknown argument: --bogus"* ]] || fail_with_run_output "${status}" "${output}" 1
 }

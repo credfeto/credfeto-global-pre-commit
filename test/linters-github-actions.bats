@@ -60,7 +60,7 @@ jobs:
     printf "name: Broken\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"\${{ steps.undefined.outputs.value }}\"\n" > "${T}/.github/workflows/broken.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/workflows/broken.yml"
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by actionlint "${status}" "${output}"
 }
 
 @test "valid GitHub Actions workflow passes" {
@@ -76,10 +76,11 @@ jobs:
 }
 
 @test "broken workflow among several is still rejected under require_serial" {
-    # require_serial: true (added for #205) makes pre-commit run actionlint as
-    # a single process over all matched files instead of sharding them across
-    # concurrent processes. This confirms that serialising does not mask a
-    # real finding when multiple workflow files are checked together.
+    # require_serial: true makes pre-commit run actionlint as a single process
+    # over all matched files instead of sharding them across concurrent
+    # processes, which race for firejail's lockfile where shellcheck is
+    # firejail-wrapped. This confirms that serialising does not mask a real
+    # finding when multiple workflow files are checked together.
     require_tools actionlint pre-commit
     local T
     T="$(make_repo feature/serial-multi-workflow-test)"
@@ -90,7 +91,7 @@ jobs:
     printf "name: Broken\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"\${{ steps.undefined.outputs.value }}\"\n" > "${T}/.github/workflows/broken.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/workflows/valid-one.yml" ".github/workflows/valid-two.yml" ".github/workflows/broken.yml"
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by actionlint "${status}" "${output}"
 }
 
 # ── composite-action-lint ─────────────────────────────────────────────────────
@@ -104,7 +105,7 @@ jobs:
     printf 'name: "Bad Action"\ndescription: "Missing shell"\nruns:\n  using: composite\n  steps:\n    - run: echo "hello"\n' > "${T}/.github/actions/bad-action/action.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/actions/bad-action/action.yml"
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by composite-action-lint "${status}" "${output}"
 }
 
 @test "valid composite action (shell specified) passes" {
@@ -130,7 +131,7 @@ jobs:
     printf '%s' "${ZIZMOR_INJECTION_WORKFLOW}" > "${T}/.github/workflows/broken.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/workflows/broken.yml"
     run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    assert_rejected_by zizmor "${status}" "${output}"
     [[ "${output}" == *"template-injection"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
@@ -142,8 +143,7 @@ jobs:
     mkdir -p "${T}/.github/workflows"
     printf 'name: Valid\non: push\npermissions: {}\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo "Hello World"\n' > "${T}/.github/workflows/valid.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/workflows/valid.yml"
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
 
 @test "composite action with a template injection is rejected by zizmor" {
@@ -155,7 +155,7 @@ jobs:
     printf "name: \"Bad Action\"\ndescription: \"Template injection\"\nruns:\n  using: composite\n  steps:\n    - run: echo \"\${{ github.event.issue.title }}\"\n      shell: bash\n" > "${T}/.github/actions/bad-action/action.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/actions/bad-action/action.yml"
     run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    assert_rejected_by zizmor "${status}" "${output}"
     [[ "${output}" == *"template-injection"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
@@ -167,8 +167,7 @@ jobs:
     mkdir -p "${T}/.github/actions/good-action"
     printf 'name: "Good Action"\ndescription: "Valid composite action"\nruns:\n  using: composite\n  steps:\n    - run: echo "hello"\n      shell: bash\n' > "${T}/.github/actions/good-action/action.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/actions/good-action/action.yml"
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
 
 # The config is left untracked, as a consuming repo's would already be
@@ -182,8 +181,7 @@ jobs:
     printf 'rules:\n  template-injection:\n    ignore:\n      - broken.yml\n' > "${T}/.github/linters/zizmor.yml"
     printf '%s' "${ZIZMOR_INJECTION_WORKFLOW}" > "${T}/.github/workflows/broken.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/workflows/broken.yml"
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
 
 # ── run-zizmor wrapper ────────────────────────────────────────────────────────

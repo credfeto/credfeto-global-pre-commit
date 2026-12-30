@@ -291,7 +291,8 @@ run_format_dotnet_sources() {
     cd "${T}"
     PATH="${STUBDIR}:${TEST_PATH}" run sh "${BUILDTEST}" --bogus
 
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"unknown argument: --bogus"* ]] || fail_with_run_output "${status}" "${output}" 1
     [ ! -f "${LOG}" ]
 }
 

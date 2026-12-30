@@ -27,9 +27,7 @@ CHECK_MSBUILD_PATH_SEPARATOR_CONFIG="repos:
 # these tests have no need of. Going through the real pre-commit framework
 # (rather than invoking the script directly) still satisfies
 # ai/local/linters.instructions.md rule 3 (each test exercises a project-level
-# .pre-commit-config.yaml scoped to this linter alone) and is what caught
-# Phase A's "hook never registered in src/.pre-commit-config.yaml" bug, which
-# direct invocation could not have caught.
+# .pre-commit-config.yaml scoped to this linter alone).
 
 # run_msbuild_hook <repo dir> <file to check>
 # Runs pre-commit directly against the given file in <repo dir>, bypassing
@@ -49,7 +47,7 @@ run_msbuild_hook() {
     printf '<Project>\n  <PropertyGroup>\n    <LicensePath>$(MSBuildThisFileDirectory)..\\LICENSE</LicensePath>\n    <ResultsDir>$(SolutionDir)\\..\\results\\output</ResultsDir>\n  </PropertyGroup>\n</Project>\n' > "${T}/Sample.csproj"
     git -C "${T}" add .pre-commit-config.yaml Sample.csproj
     run_msbuild_hook "${T}" Sample.csproj
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-msbuild-path-separator "${status}" "${output}"
 }
 
 @test ".csproj file using forward slashes, with a PackagePath root marker (no match) and an excluded comment, passes" {
@@ -73,7 +71,7 @@ run_msbuild_hook() {
     printf '<Project>\n  <ItemGroup>\n    <None Include="$(OutDir)\\extra.dll" PackagePath="\\" />\n  </ItemGroup>\n</Project>\n' > "${T}/Sample.csproj"
     git -C "${T}" add .pre-commit-config.yaml Sample.csproj
     run_msbuild_hook "${T}" Sample.csproj
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-msbuild-path-separator "${status}" "${output}"
 }
 
 @test ".csproj file with a real violation sharing a line with a trailing comment is still rejected" {
@@ -85,7 +83,7 @@ run_msbuild_hook() {
     printf '<Project>\n  <PropertyGroup>\n    <LicensePath>$(MSBuildThisFileDirectory)..\\LICENSE</LicensePath> <!-- keep this --> \n  </PropertyGroup>\n</Project>\n' > "${T}/Sample.csproj"
     git -C "${T}" add .pre-commit-config.yaml Sample.csproj
     run_msbuild_hook "${T}" Sample.csproj
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-msbuild-path-separator "${status}" "${output}"
 }
 
 @test ".csproj file with an ordinary mid-path backslash (no leading .. or preceding paren) is rejected" {
@@ -96,7 +94,7 @@ run_msbuild_hook() {
     printf '<Project>\n  <ItemGroup>\n    <Reference Include="Foo">\n      <HintPath>packages\\Foo.1.0.0\\lib\\net45\\Foo.dll</HintPath>\n    </Reference>\n  </ItemGroup>\n</Project>\n' > "${T}/Sample.csproj"
     git -C "${T}" add .pre-commit-config.yaml Sample.csproj
     run_msbuild_hook "${T}" Sample.csproj
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-msbuild-path-separator "${status}" "${output}"
 }
 
 @test ".csproj file with a chain of macro references separated by backslashes is rejected" {
@@ -108,7 +106,7 @@ run_msbuild_hook() {
     printf '<Project>\n  <ItemGroup>\n    <Import Project="$(A)\\$(B)\\$(C)" />\n  </ItemGroup>\n</Project>\n' > "${T}/Sample.csproj"
     git -C "${T}" add .pre-commit-config.yaml Sample.csproj
     run_msbuild_hook "${T}" Sample.csproj
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-msbuild-path-separator "${status}" "${output}"
 }
 
 @test ".csproj file with a backslash right before a macro reference (no preceding path-segment char) is rejected" {
@@ -120,7 +118,7 @@ run_msbuild_hook() {
     printf '<Project>\n  <ItemGroup>\n    <Import Project="\\$(SolutionDir)Common.targets" />\n  </ItemGroup>\n</Project>\n' > "${T}/Sample.csproj"
     git -C "${T}" add .pre-commit-config.yaml Sample.csproj
     run_msbuild_hook "${T}" Sample.csproj
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-msbuild-path-separator "${status}" "${output}"
 }
 
 @test ".csproj file with a violation sandwiched between two single-line comments on the same line is still rejected" {
@@ -132,7 +130,7 @@ run_msbuild_hook() {
     printf '<Project>\n  <!-- a --> <LicensePath>$(SolutionDir)\\..\\bad</LicensePath> <!-- b -->\n</Project>\n' > "${T}/Sample.csproj"
     git -C "${T}" add .pre-commit-config.yaml Sample.csproj
     run_msbuild_hook "${T}" Sample.csproj
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-msbuild-path-separator "${status}" "${output}"
 }
 
 @test ".csproj file with a backslash path only inside a multi-line comment passes" {
@@ -156,7 +154,7 @@ run_msbuild_hook() {
     printf '<Project>\n  <!--\n    doc text\n  --> <LicensePath>$(SolutionDir)\\..\\bad</LicensePath>\n</Project>\n' > "${T}/Sample.csproj"
     git -C "${T}" add .pre-commit-config.yaml Sample.csproj
     run_msbuild_hook "${T}" Sample.csproj
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-msbuild-path-separator "${status}" "${output}"
 }
 
 @test ".sln file with backslash-separated project paths (the dotnet sln/Visual Studio convention) is not scanned by this hook" {

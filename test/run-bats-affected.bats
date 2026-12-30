@@ -40,13 +40,15 @@ make_affected_repo() {
     write_marker_test "${_t}/test/alias-tool.bats" marker-alias "no references"
     printf 'helper() { true; }\n' > "${_t}/test/test_helper.bash"
     local _script
-    for _script in alpha-tool.sh base-tool.sh shared-tool.sh "my script.sh" orphan.sh lib/util-lib.sh; do
+    # Sort order: alphabetical, ascending, case-insensitive
+    for _script in alpha-tool.sh base-tool.sh lib/util-lib.sh "my script.sh" orphan.sh shared-tool.sh; do
         printf '#!/bin/sh\necho hello\n' > "${_t}/src/scripts/${_script}"
     done
     ln -s base-tool.sh "${_t}/src/scripts/alias-tool.sh"
     printf '%s' "${_t}"
 }
 
+# Sort order: the order make_affected_repo writes the marker tests in
 ALL_MARKERS=(marker-alpha marker-beta marker-gamma marker-delta marker-odd marker-unicode marker-util marker-base marker-alias)
 
 # assert_ran_only <status> <output> <marker>...
@@ -90,11 +92,6 @@ setup() {
 @test "run-bats with a staged .bats file under test/ runs only that file" {
     run_affected "${T}" test/delta.bats
     assert_ran_only "${status}" "${output}" marker-delta
-}
-
-@test "run-bats with a script runs the test file named after it" {
-    run_affected "${T}" src/scripts/alpha-tool.sh
-    assert_ran_only "${status}" "${output}" marker-alpha
 }
 
 @test "run-bats with a script referenced by several tests runs all of them and no others" {
@@ -703,12 +700,6 @@ run_affected_range() {
     assert_ran_only "${status}" "${output}" marker-alpha
 }
 
-@test "run-bats adds a test marked to run always to a narrowed run" {
-    write_marker_test "${T}/test/delta.bats" marker-delta "run-bats: always"
-    run_affected "${T}" src/scripts/alpha-tool.sh
-    assert_ran_only "${status}" "${output}" marker-alpha marker-delta
-}
-
 @test "run-bats runs no test marked to run always when no file qualifies" {
     write_marker_test "${T}/test/delta.bats" marker-delta "run-bats: always"
     printf 'notes\n' > "${T}/README.md"
@@ -722,14 +713,14 @@ run_affected_range() {
     assert_ran_only "${status}" "${output}" marker-alpha
 }
 
-@test "run-bats prints how many of the bats files a narrowed run selected" {
+@test "run-bats with a script runs the test file named after it and prints how many of the bats files it selected" {
     run_affected "${T}" src/scripts/alpha-tool.sh
     assert_ran_only "${status}" "${output}" marker-alpha
     [[ "${output}" == *"run-bats: selected 1 of 9 bats files"* ]] ||
         fail_with_run_output "${status}" "${output}" "a selected 1 of 9 line"
 }
 
-@test "run-bats counts a test marked to run always among the selected bats files" {
+@test "run-bats adds a test marked to run always to a narrowed run and counts it among the selected bats files" {
     write_marker_test "${T}/test/delta.bats" marker-delta "run-bats: always"
     run_affected "${T}" src/scripts/alpha-tool.sh
     assert_ran_only "${status}" "${output}" marker-alpha marker-delta

@@ -221,17 +221,47 @@ require_tools() {
     done
 }
 
+# is_firejail_shim <path>
+# Succeeds when <path> is a link to firejail, as firecfg installs in
+# /usr/local/bin to run a program sandboxed under its own name.
+is_firejail_shim() {
+    [[ "$(readlink -f "$1")" == */firejail ]]
+}
+
 # link_host_tool <tool> <dir>
 # Symlinks the host's <tool> into <dir>, so a test PATH limited to fakes can
 # still run it. Fails naming the tool when the host has none, rather than
 # leaving a dangling link that surfaces later as a misleading
 # command-not-found.
+# A firejail shim looks the real program up by name on the PATH it is run with,
+# where a fakes-only PATH holds only the shim, so <dir> gets a wrapper that runs
+# the shim with a directory holding just the real program added to PATH. The
+# host's PATH is not used, because a shimmed env or sh would pass it on to the
+# commands it runs.
 link_host_tool() {
-    local _real
-    _real="$(type -P "$1")" \
+    local _host_tool _candidate _real="" _real_dir
+    _host_tool="$(type -P "$1")" \
         || fail_test "link_host_tool: host tool '$1' not found on PATH" \
         || return 1
-    ln -s "${_real}" "$2/$1"
+    if ! is_firejail_shim "${_host_tool}"; then
+        ln -s "${_host_tool}" "$2/$1"
+        return
+    fi
+    while IFS= read -r _candidate; do
+        if ! is_firejail_shim "${_candidate}"; then
+            _real="${_candidate}"
+            break
+        fi
+    done < <(type -aP "$1")
+    [ -n "${_real}" ] \
+        || fail_test "link_host_tool: host tool '$1' is a firejail shim with no real program on PATH" \
+        || return 1
+    _real_dir="${BATS_TEST_TMPDIR}/firejailed-tools/$1"
+    mkdir -p "${_real_dir}"
+    ln -sf "${_real}" "${_real_dir}/$1"
+    write_tool "$2" "$1" "PATH='${_real_dir}':\"\${PATH}\"
+export PATH
+exec '${_host_tool}' \"\$@\""
 }
 
 # write_tool <dir> <command> [body]
@@ -392,6 +422,52 @@ fail_with_run_output() {
     return 1
 }
 
+# assert_rejected_by <hook id> <status> <output>
+# Succeeds when a run exited 1 and <hook id> is the one hook pre-commit
+# reported as failing. pre-commit prints a `- hook id: <id>` line only for a
+# hook that failed (the hook drops the lines --verbose adds for the others), so
+# all of those lines together must be exactly the one for <hook id>. A run that
+# failed before any hook ran, such as on a config error, has none.
+assert_rejected_by() {
+    local _reported
+    _reported="$(grep -e '^- hook id: ' <<< "$3" || true)"
+    if [ "$2" -ne 1 ] || [ "${_reported}" != "- hook id: $1" ]; then
+        fail_with_run_output "$2" "$3" "1, with $1 the only failing hook"
+    fi
+}
+
+# assert_guard_rejected <heading> <status> <output> <path>...
+# Succeeds when a hook run exited 1 and printed a protected-file guard's
+# <heading> and every <path>, each alone on its line as the guard lists it.
+assert_guard_rejected() {
+    local _heading="$1" _status="$2" _output="$3" _path
+    shift 3
+    if [ "${_status}" -ne 1 ] || [[ "${_output}" != *"${_heading}"* ]]; then
+        fail_with_run_output "${_status}" "${_output}" "1, with the heading '${_heading}'" || return 1
+    fi
+    for _path in "$@"; do
+        [[ "${_output}" == *$'\n'"  ${_path}"$'\n'* ]] \
+            || fail_with_run_output "${_status}" "${_output}" "1, listing ${_path}" \
+            || return 1
+    done
+}
+
+# Runs the hook in the repo $1 and asserts the linter config guard rejects the
+# staged change to every other argument (file paths relative to the repo root).
+assert_linter_config_guard_rejects() {
+    run_hook "$1"
+    shift
+    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" "$@"
+}
+
+# Runs the hook in the repo $1 and asserts the guard on files maintained in
+# another repo rejects the staged change to the workflow or action file $2 (a
+# path relative to the repo root).
+assert_maintained_elsewhere_guard_rejects() {
+    run_hook "$1"
+    assert_guard_rejected "Workflow/action files maintained in another repo cannot be added, changed, or deleted:" "${status}" "${output}" "$2"
+}
+
 # Creates an isolated git repository in BATS_TEST_TMPDIR on the given branch
 # (default: feature/acceptance-test) and prints its path. Configured with a
 # valid identity and GPG signing key so check-identity passes by default;
@@ -464,6 +540,12 @@ run_in_hook_env() {
 # when not at the expected location).  Sets $status and $output via bats run.
 run_hook() {
     run_in_hook_env "$1" "${TEST_PATH}" sh "${HOOK}"
+}
+
+# Runs the hook in the repo $1 and asserts it allows the staged change.
+assert_hook_allows() {
+    run_hook "$1"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
 }
 
 # Runs the hook with IS_AMEND_TEST_OVERRIDE=1, simulating the invoking git
