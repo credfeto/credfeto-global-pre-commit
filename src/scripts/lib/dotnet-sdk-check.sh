@@ -4,7 +4,7 @@
 # require_compatible_dotnet_sdk() fails fast and unambiguously when the current
 # directory's global.json pins a .NET SDK feature band that isn't installed in
 # this environment, instead of letting a later `dotnet` call fail in a way that
-# gets misdiagnosed as a missing dotnet tool (credfeto/credfeto-global-pre-commit#213).
+# gets misdiagnosed as a missing dotnet tool.
 # Depends on the caller already defining die().
 
 # `dotnet --version` resolves global.json in the current directory and fails
