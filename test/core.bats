@@ -269,7 +269,7 @@ assert_workflow_named_allowed() {
     [[ "${output}" == *$'/.config/dotnet-tools.json\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
-# ── template-only file protection ────────────────────────────────────────────
+# ── linter config guard: .ai-instructions and ai/global/*.md ──────────────────
 
 # The linter config guard rejects .ai-instructions and ai/global/*.md in every
 # repo but cs-template before the template-only guard runs, and an owner line
@@ -315,21 +315,6 @@ assert_workflow_named_allowed() {
 
 @test "editing an ai/global/*.md that declares cs-template as its owner is allowed in cs-template" {
     assert_owner_declared_edit_allowed_in_cs_template ai/global/test.md
-}
-
-# A non-.md file under ai/global/ is not on the linter config guard's list,
-# so it reaches the template-only guard.
-@test "changing a non-.md file under ai/global/ in a non-template repo is rejected by the template-only guard" {
-    local T
-    T="$(make_repo feature/template-only-ai-global-non-md-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    mkdir -p "${T}/ai/global"
-    printf 'notes\n' > "${T}/ai/global/notes.txt"
-    git -C "${T}" add .pre-commit-config.yaml ai/global/notes.txt
-    run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Template-only files cannot be changed in this repository:"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n  ai/global/notes.txt\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "changing ai/global/ in cs-template is allowed (whitelisted: it's the canonical source)" {
@@ -382,6 +367,23 @@ assert_workflow_named_allowed() {
     [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
     [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
     [[ "${output}" == *$'\n  ai/global/test.md\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+}
+
+# ── template-only file protection ────────────────────────────────────────────
+
+# A non-.md file under ai/global/ is not on the linter config guard's list,
+# so it reaches the template-only guard.
+@test "changing a non-.md file under ai/global/ in a non-template repo is rejected by the template-only guard" {
+    local T
+    T="$(make_repo feature/template-only-ai-global-non-md-test)"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    mkdir -p "${T}/ai/global"
+    printf 'notes\n' > "${T}/ai/global/notes.txt"
+    git -C "${T}" add .pre-commit-config.yaml ai/global/notes.txt
+    run_hook "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Template-only files cannot be changed in this repository:"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n  ai/global/notes.txt\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 # ── linter/style config protection (all repos) ───────────────────────────────
@@ -650,8 +652,6 @@ assert_workflow_named_allowed() {
     assert_linter_config_rejected .tflint.json
 }
 
-# ── hooks-repo protected file guard ──────────────────────────────────────────
-
 # The hooks-repo guard covers only ai/local/*.md (tested below). .shellcheckrc
 # and global.json are not on its list; the linter config guard rejects them in
 # every repo, the hooks repo included, which is what these two tests check.
@@ -678,6 +678,8 @@ assert_workflow_named_allowed() {
     [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
     [[ "${output}" == *$'\n  global.json\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
+
+# ── hooks-repo protected file guard ──────────────────────────────────────────
 
 @test "staging non-protected file in hooks repo passes" {
     local T
@@ -712,6 +714,8 @@ assert_workflow_named_allowed() {
     [[ "${output}" == *"Protected files cannot be added or changed:"* ]] || fail_with_run_output "${status}" "${output}" 1
     [[ "${output}" == *$'\n  ai/local/notes.instructions.md\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
+
+# ── linter config guard: .gitignore and CONTRIBUTING.md ───────────────────────
 
 @test "staging root .gitignore in non-hooks repo is rejected (issue #186 follow-up)" {
     local T
@@ -1069,6 +1073,8 @@ assert_workflow_named_allowed() {
     assert_owner_declared_edit_rejected ai/global/test.md funfair-server-template //
 }
 
+# ── linter config guard: symlinks into .github/linters/ (issue #428) ──────────
+
 # Symlinks into .github/linters/ (issue #428). tool.yml is not a name the guard
 # lists, so only the link's target can make it protected.
 
@@ -1267,6 +1273,8 @@ assert_workflow_named_allowed() {
     [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
     [[ "${output}" == *$'\n'"  tool.yml"$'\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
+
+# ── linter config guard: scanner configs, .gitattributes, .yamllint.yml ───────
 
 @test "staging .gitleaks.toml in non-hooks repo is rejected" {
     assert_linter_config_rejected .gitleaks.toml
