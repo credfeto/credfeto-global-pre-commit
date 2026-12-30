@@ -18,6 +18,7 @@ detect_arch
 
 # ── Locale ────────────────────────────────────────────────────────────────────
 LOCALES_MISSING=0
+# Sort order: alphabetical, ascending, case-insensitive
 for loc in en_GB.UTF-8 en_US.UTF-8; do
     grep -qi "${loc//UTF-8/utf8}" < <(locale -a 2>/dev/null) || {
         sudo sed -i "s/^#\($loc\)/\1/" /etc/locale.gen
@@ -30,6 +31,7 @@ fi
 
 # ── Repository packages ───────────────────────────────────────────────────────
 info "pacman packages"
+# Sort order: the order README.md lists these packages in
 sudo pacman -S --needed --noconfirm \
     git \
     bats \

@@ -227,7 +227,8 @@ run_check() {
 
 @test "the FunFair.Test repository is skipped, even with a misnamed project calling BenchmarkRunner.RunAsync" {
     local T _sln
-    for _sln in FunFair.Test.slnx FunFair.Test.sln; do
+    # Sort order: alphabetical, ascending, case-insensitive
+    for _sln in FunFair.Test.sln FunFair.Test.slnx; do
         rm -rf "${BATS_TEST_TMPDIR}/repo"
         T="$(make_names_repo)"
         write_run_async_program "${T}"
@@ -240,6 +241,7 @@ run_check() {
 
 @test "BenchmarkDotNet using directives alone do not mark a benchmark project" {
     local T _directive
+    # Sort order: alphabetical, ascending, case-insensitive
     for _directive in 'global using BenchmarkDotNet.Attributes;' 'using static BenchmarkDotNet.Running.BenchmarkRunner;'; do
         rm -rf "${BATS_TEST_TMPDIR}/repo"
         T="$(make_names_repo)"
@@ -336,6 +338,7 @@ run_check() {
 
 @test "non-standard benchmark project names fail: BenchMark, Bench, singular, plural, lower-case, no prefix" {
     local T _name
+    # Sort order: the order the test's name lists the variants in
     for _name in \
         Foo.BenchMark.Tests \
         Foo.Bench.Tests \
