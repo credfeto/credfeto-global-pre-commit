@@ -61,9 +61,8 @@ if [ "$MEMORY_LIMIT_BYTES" -gt 0 ] && [ "$MEMORY_LIMIT_BYTES" -lt 1048576 ]; the
     die "SHELLCHECK_MEMORY_LIMIT_BYTES is in bytes and must be at least 1048576 (1 MiB), got '$MEMORY_LIMIT_BYTES'"
 fi
 
-TIMEOUT_AVAILABLE=true
 if [ "$TIMEOUT_SECONDS" -gt 0 ] && ! command -v timeout > /dev/null 2>&1; then
-    TIMEOUT_AVAILABLE=false
+    TIMEOUT_SECONDS=0
     err "warning: timeout is not installed, so shellcheck runs without a time cap"
 fi
 
@@ -79,7 +78,7 @@ fi
 # exit status (or the status timeout reports for it).
 run_capped() {
     set -- shellcheck "$@"
-    if [ "$TIMEOUT_SECONDS" -gt 0 ] && $TIMEOUT_AVAILABLE; then
+    if [ "$TIMEOUT_SECONDS" -gt 0 ]; then
         set -- timeout -k "$KILL_AFTER_SECONDS" "$TIMEOUT_SECONDS" "$@"
     fi
     if [ "$MEMORY_LIMIT_BYTES" -eq 0 ]; then
@@ -101,6 +100,7 @@ run_capped() {
 
 # Prints why <file> could not be checked, from shellcheck's exit <status>.
 # Returns 0 for a clean file, 1 for lint findings and 2 for anything else.
+# Names a cap as a possible cause only when that cap is set (above 0).
 classify() {
     _file="$1"
     _status="$2"
@@ -110,13 +110,22 @@ classify() {
         # bad syntax (3), bad option (4).
         1 | 2 | 3 | 4) return 1 ;;
         251)
-            err "$_file: shellcheck exceeded the memory cap of $MEMORY_LIMIT_BYTES bytes (SHELLCHECK_MEMORY_LIMIT_BYTES) and ran out of memory; the file was not checked"
+            if [ "$MEMORY_LIMIT_BYTES" -gt 0 ]; then
+                err "$_file: shellcheck exceeded the memory cap of $MEMORY_LIMIT_BYTES bytes (SHELLCHECK_MEMORY_LIMIT_BYTES) and ran out of memory; the file was not checked"
+            else
+                err "$_file: shellcheck ran out of memory (exit 251); the file was not checked"
+            fi
             ;;
+        # Only timeout reports 124, so the time cap is always set here.
         124)
             err "$_file: shellcheck exceeded the time cap of ${TIMEOUT_SECONDS}s (SHELLCHECK_TIMEOUT_SECONDS) and was stopped; the file was not checked"
             ;;
         137)
-            err "$_file: shellcheck was killed (exit 137): it exceeded the time cap of ${TIMEOUT_SECONDS}s (SHELLCHECK_TIMEOUT_SECONDS) and ignored the stop signal, or the system killed it for using too much memory; the file was not checked"
+            if [ "$TIMEOUT_SECONDS" -gt 0 ]; then
+                err "$_file: shellcheck was killed (exit 137): it exceeded the time cap of ${TIMEOUT_SECONDS}s (SHELLCHECK_TIMEOUT_SECONDS) and ignored the stop signal, or the system killed it for using too much memory; the file was not checked"
+            else
+                err "$_file: shellcheck was killed (exit 137), possibly by the system for using too much memory; the file was not checked"
+            fi
             ;;
         # The shell (or timeout or prlimit) could not execute shellcheck: it
         # is missing, not executable or its dynamic loader failed. A very small
@@ -130,7 +139,11 @@ classify() {
             err "$_file: shellcheck could not be started (exit $_status): it is missing, not executable or cannot load its shared libraries; run 'shellcheck --version' to see why$_cap_hint; the file was not checked"
             ;;
         *)
-            err "$_file: shellcheck did not complete (exit $_status), possibly because it hit the memory cap of $MEMORY_LIMIT_BYTES bytes (SHELLCHECK_MEMORY_LIMIT_BYTES); the file was not checked"
+            if [ "$MEMORY_LIMIT_BYTES" -gt 0 ]; then
+                err "$_file: shellcheck did not complete (exit $_status), possibly because it hit the memory cap of $MEMORY_LIMIT_BYTES bytes (SHELLCHECK_MEMORY_LIMIT_BYTES); the file was not checked"
+            else
+                err "$_file: shellcheck did not complete (exit $_status); the file was not checked"
+            fi
             ;;
     esac
     return 2

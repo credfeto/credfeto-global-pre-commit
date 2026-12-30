@@ -39,6 +39,7 @@ case "$_content" in
         ;;
     *SIMULATE_HANG*) exec sleep 30 ;;
     *SIMULATE_KILLED*) kill -9 $$ ;;
+    *SIMULATE_UNKNOWN_EXIT*) exit 99 ;;
     *SIMULATE_FINDING*)
         echo "In $_last line 1: SC2086 (info): Double quote to prevent globbing"
         exit 1
@@ -123,7 +124,49 @@ run_with_stub() {
     printf 'SIMULATE_KILLED\n' > killed.sh
     run_with_stub "${RUN_SHELLCHECK}" -- killed.sh
     [ "${status}" -eq 2 ]
+    [[ "${output}" == *"killed.sh: shellcheck was killed (exit 137): it exceeded the time cap of 120s (SHELLCHECK_TIMEOUT_SECONDS)"* ]]
+}
+
+@test "a killed shellcheck (exit 137) is not blamed on the time cap when that cap is disabled" {
+    printf 'SIMULATE_KILLED\n' > killed.sh
+    run_with_stub env SHELLCHECK_TIMEOUT_SECONDS=0 "${RUN_SHELLCHECK}" -- killed.sh
+    [ "${status}" -eq 2 ]
     [[ "${output}" == *"killed.sh: shellcheck was killed (exit 137)"* ]]
+    [[ "${output}" != *"time cap"* ]]
+}
+
+@test "a killed shellcheck (exit 137) is not blamed on the time cap when timeout is not installed" {
+    printf 'SIMULATE_KILLED\n' > killed.sh
+    # Only the stub shellcheck and the cat it uses are on PATH, so no timeout.
+    link_host_tool cat "${STUB_DIR}"
+    run env PATH="${STUB_DIR}" SHELLCHECK_MEMORY_LIMIT_BYTES=0 "${RUN_SHELLCHECK}" -- killed.sh
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"warning: timeout is not installed"* ]]
+    [[ "${output}" == *"killed.sh: shellcheck was killed (exit 137)"* ]]
+    [[ "${output}" != *"exceeded the time cap"* ]]
+}
+
+@test "running out of memory (exit 251) is not blamed on the memory cap when that cap is disabled" {
+    printf 'SIMULATE_OOM\n' > huge.sh
+    run_with_stub env SHELLCHECK_MEMORY_LIMIT_BYTES=0 "${RUN_SHELLCHECK}" -- huge.sh
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"huge.sh: shellcheck ran out of memory (exit 251)"* ]]
+    [[ "${output}" != *"memory cap"* ]]
+}
+
+@test "an unknown exit status is reported as a possible memory-cap hit when that cap is set" {
+    printf 'SIMULATE_UNKNOWN_EXIT\n' > odd.sh
+    run_with_stub "${RUN_SHELLCHECK}" -- odd.sh
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"odd.sh: shellcheck did not complete (exit 99), possibly because it hit the memory cap of 6442450944 bytes (SHELLCHECK_MEMORY_LIMIT_BYTES)"* ]]
+}
+
+@test "an unknown exit status is not blamed on the memory cap when that cap is disabled" {
+    printf 'SIMULATE_UNKNOWN_EXIT\n' > odd.sh
+    run_with_stub env SHELLCHECK_MEMORY_LIMIT_BYTES=0 "${RUN_SHELLCHECK}" -- odd.sh
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"odd.sh: shellcheck did not complete (exit 99)"* ]]
+    [[ "${output}" != *"memory cap"* ]]
 }
 
 @test "run-shellcheck reports a shellcheck that cannot load its libraries (exit 127) as not started, not as a cap hit" {
