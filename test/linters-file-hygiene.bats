@@ -93,7 +93,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
     printf '#!/bin/sh\necho hello\n' > "${T}/test.sh"
     git -C "${T}" add .pre-commit-config.yaml test.sh
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-shebang-scripts-are-executable "${status}" "${output}"
 }
 
 @test "executable file with shebang passes check-shebang-scripts-are-executable" {
@@ -119,7 +119,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
     chmod +x "${T}/run.sh"
     git -C "${T}" add .pre-commit-config.yaml run.sh
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-executables-have-shebangs "${status}" "${output}"
 }
 
 @test "executable file with shebang passes check-executables-have-shebangs" {
@@ -144,7 +144,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
     printf 'hello   \nworld\n' > "${T}/bad.txt"
     git -C "${T}" add .pre-commit-config.yaml bad.txt
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by trailing-whitespace "${status}" "${output}"
 }
 
 @test "text file with no trailing whitespace passes trailing-whitespace" {
@@ -168,7 +168,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
     printf 'first line\r\nsecond line\n' > "${T}/bad.txt"
     git -C "${T}" add .pre-commit-config.yaml bad.txt
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by mixed-line-ending "${status}" "${output}"
 }
 
 @test "file with consistent LF-only line endings passes mixed-line-ending" {
@@ -192,7 +192,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
     printf '<<<<<<< HEAD\nsome change\n=======\nother change\n>>>>>>> feature-branch\n' > "${T}/conflict.txt"
     git -C "${T}" add .pre-commit-config.yaml conflict.txt
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-merge-conflict "${status}" "${output}"
 }
 
 @test "clean text file passes check-merge-conflict" {
@@ -217,7 +217,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
     printf 'lower case name\n' > "${T}/file.txt"
     git -C "${T}" add .pre-commit-config.yaml File.txt file.txt
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-case-conflict "${status}" "${output}"
 }
 
 @test "files with distinct names pass check-case-conflict" {
@@ -242,7 +242,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
     dd if=/dev/zero of="${T}/big.bin" bs=1024 count=600 2>/dev/null
     git -C "${T}" add .pre-commit-config.yaml big.bin
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by check-added-large-files "${status}" "${output}"
 }
 
 @test "small file well under 500 KB passes check-added-large-files" {
@@ -266,7 +266,7 @@ END_OF_FILE_FIXER_CONFIG='repos:
     printf 'no newline at end' > "${T}/bad.txt"
     git -C "${T}" add .pre-commit-config.yaml bad.txt
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by end-of-file-fixer "${status}" "${output}"
 }
 
 @test "text file with trailing newline passes end-of-file-fixer" {

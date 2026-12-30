@@ -86,7 +86,7 @@ _run_hook_with_isolated_pip_cache() {
 # globals directly, so shellcheck can see they stay within the @test's own
 # subshell.
 _assert_ran_without_venv() {
-    [ "$1" -eq 1 ]
+    assert_rejected_by pylint "$1" "$2"
     [[ "$2" == *"E0602"* ]]
     [ ! -d "$3/.git/${PYLINT_VENV_DIR}" ]
 }

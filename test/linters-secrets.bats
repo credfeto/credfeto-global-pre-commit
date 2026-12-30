@@ -45,7 +45,7 @@ TRUFFLEHOG_CONFIG='repos:
     openssl genrsa 512 2>/dev/null > "${T}/test-key.pem"
     git -C "${T}" add .pre-commit-config.yaml test-key.pem
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by trufflehog "${status}" "${output}"
 }
 
 @test "staged file with no secrets passes trufflehog" {
@@ -75,7 +75,7 @@ TRUFFLEHOG_CONFIG='repos:
     openssl genrsa 512 2>/dev/null > "${T}/secret.pem"
     git -C "${T}" add .pre-commit-config.yaml secret.pem
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by detect-private-key "${status}" "${output}"
 }
 
 @test "file with no private key content passes detect-private-key" {
@@ -111,5 +111,5 @@ TRUFFLEHOG_CONFIG='repos:
     openssl genrsa 512 2>/dev/null > "${T}/certs/production.key"
     git -C "${T}" add .pre-commit-config.yaml certs/production.key
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by detect-private-key "${status}" "${output}"
 }
