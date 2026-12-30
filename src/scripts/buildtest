@@ -25,6 +25,7 @@ OUTFOLDER=
 print_timings() {
     _timings=
     _phases=
+    # Sort order: the order the timings line and the trailer list the phases in
     for _step in "restore=${RESTORE_SECONDS:-}" "format=${DOTNET_FORMAT_SECONDS:-}" \
         "cleanup=${CSCLEANUP_SECONDS:-}" "build=${BUILD_SECONDS:-}" "test=${TEST_SECONDS:-}" \
         "publish=${PUBLISH_SECONDS:-}" "pack=${PACK_SECONDS:-}"; do

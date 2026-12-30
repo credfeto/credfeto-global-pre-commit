@@ -39,6 +39,7 @@ exit 1'
 write_program() {
     # shellcheck disable=SC2016 # expanded by the program when it runs, not here
     write_tool "${PROGRAM_DIR}" linked-tool 'printf "[%s]\n" "$@"
+# Sort order: alphabetical, ascending, case-insensitive
 for _command in fake-tool host-only-tool; do
     if command -v "$_command" > /dev/null; then echo "$_command found"; else echo "$_command hidden"; fi
 done

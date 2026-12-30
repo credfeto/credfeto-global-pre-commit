@@ -68,13 +68,15 @@ BUILD_TOP = 5
 # solution's Build target waits for every project), so would count those
 # projects a second time. Any other target that runs an MSBuild or CallTarget
 # task is found in the log and treated the same way.
+# Sort order: alphabetical, ascending, case-insensitive, names starting with _ last
 WAITING_TARGETS = {"Build", "ResolveProjectReferences", "_GetProjectReferenceTargetFrameworkProperties"}
 # Targets whose time is summed over every project and parallel node, so on
 # a large solution their total always exceeds any share of the build's wall
 # time. They are checked against SLOW_BUILD_THRESHOLD_SECONDS only.
 SHARE_EXEMPT_TARGETS = {"CoreCompile"}
 WAITING_TASK = re.compile(r'^Task "(MSBuild|CallTarget)"')
-SOLUTION_SUFFIXES = (".sln", ".slnx", ".metaproj")
+# Sort order: alphabetical, ascending, case-insensitive
+SOLUTION_SUFFIXES = (".metaproj", ".sln", ".slnx")
 TRX_DURATION = re.compile(r"^(?:(\d+)\.)?(\d+):(\d+):(\d+(?:\.\d+)?)$")
 # A ShowTimestamp line starts with the time and, in a multi-node build, the
 # node or project context the line belongs to.
@@ -328,6 +330,7 @@ def report_build(path):
     # large share of the elapsed time however fast the build is. Only a build
     # that is itself slow has parts worth flagging by their share.
     share_applies = bool(elapsed) and elapsed >= share_floor
+    # Sort order: the order the report prints the sections in
     headings = {
         "project": "Projects (their own targets, not waiting for the projects they reference)",
         "target": "Targets (summed over every project and parallel node)",

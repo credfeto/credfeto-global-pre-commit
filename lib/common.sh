@@ -314,6 +314,7 @@ install_npm_globals() {
     info "npm global packages (shared, $NPM_SHARED_PREFIX)"
     (
         umask 022
+        # Sort order: the order README.md lists these packages in
         sudo npm install --global --prefix "$NPM_SHARED_PREFIX" --engine-strict --ignore-scripts \
             markdownlint-cli \
             eslint \

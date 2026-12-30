@@ -295,7 +295,8 @@ if ! $SYSTEM_INSTALL; then
     # Wrappers that no longer exist: a link left by an earlier install, or
     # made by hand to a wrapper in this checkout, would otherwise dangle on
     # PATH. Only links are removed, never a file the user put there.
-    for _retired in run-psscriptanalyzer run-formatter; do
+    # Sort order: alphabetical, ascending, case-insensitive
+    for _retired in run-formatter run-psscriptanalyzer; do
         if [ -L "$HOME/.local/bin/$_retired" ]; then
             rm -f "$HOME/.local/bin/$_retired"
         fi
