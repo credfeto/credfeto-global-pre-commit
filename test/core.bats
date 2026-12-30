@@ -28,29 +28,37 @@ assert_linter_config_rejected() {
 
 # Commits $2 (a file path relative to the repo root; any parent
 # directory is created) to the repo $1 with an owner line naming the credfeto
-# repo $3, sets $3 as the origin remote, then stages an edit to the file.
+# repo $3, sets $3 as the origin remote, then stages an edit to the file. The
+# owner line starts with the comment marker $4 (default: #).
 stage_owner_declared_edit() {
+    local _marker="${4:-#}"
     git -C "$1" remote add origin "git@github.com:credfeto/$3.git"
     printf 'repos: []\n' > "$1/.pre-commit-config.yaml"
     git -C "$1" add .pre-commit-config.yaml
     mkdir -p "$1/$(dirname "$2")"
-    printf '# Maintain in repo: %s\n' "$3" > "$1/$2"
+    printf '%s Maintain in repo: %s\n' "${_marker}" "$3" > "$1/$2"
     commit_without_hooks "$1" "$2"
-    printf '# Maintain in repo: %s\n\nEdited\n' "$3" > "$1/$2"
+    printf '%s Maintain in repo: %s\n\nEdited\n' "${_marker}" "$3" > "$1/$2"
     git -C "$1" add "$2"
 }
 
+# Runs the hook in the repo $1 and asserts the linter config guard rejects the
+# staged change to $2 (a file path relative to the repo root).
+assert_linter_config_guard_rejects() {
+    run_hook "$1"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n'"  $2"$'\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+}
+
 # Asserts the linter config guard rejects an edit to $1 (a file path relative to
-# the repo root) in the repo $2, even though the committed copy's owner line
-# names that repo.
+# the repo root) in the repo $2, even though the committed copy's owner line,
+# which starts with the comment marker $3 (default: #), names that repo.
 assert_owner_declared_edit_rejected() {
     local T
     T="$(make_repo feature/owner-declared-edit-test)"
-    stage_owner_declared_edit "${T}" "$1" "$2"
-    run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"Linter/style config files cannot be added"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n'"  $1"$'\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+    stage_owner_declared_edit "${T}" "$1" "$2" "${3:-#}"
+    assert_linter_config_guard_rejects "${T}" "$1"
 }
 
 # Asserts the hook allows an edit to $1 (a file path relative to the repo
@@ -810,6 +818,17 @@ assert_workflow_named_allowed() {
     [[ "${output}" == *$'\n  .github/workflows/test.yml\n'* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
+@test "editing a workflow file whose // owner line names a different repo is rejected" {
+    local T
+    T="$(make_repo feature/maintain-other-workflow-slash-test)"
+    stage_owner_declared_edit "${T}" .github/workflows/test.yml owner-repo //
+    git -C "${T}" remote set-url origin "git@github.com:credfeto/attacker-repo.git"
+    run_hook "${T}"
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"Workflow/action files maintained in another repo cannot be added, changed, or deleted:"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *$'\n  .github/workflows/test.yml\n'* ]] || fail_with_run_output "${status}" "${output}" 1
+}
+
 @test "rewriting the ownership comment to self-authorise in the same commit is still rejected" {
     local T
     T="$(make_repo feature/maintain-rewrite-attack-test)"
@@ -899,6 +918,18 @@ assert_workflow_named_allowed() {
     [ "${status}" -eq 0 ]
 }
 
+@test "adding a new workflow file in a template repo that self-declares ownership in a // owner line is allowed" {
+    local T
+    T="$(make_repo feature/maintain-new-file-template-slash-marker-test)"
+    git -C "${T}" remote add origin "git@github.com:credfeto/example-server-template.git"
+    mkdir -p "${T}/.github/workflows"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    printf -- '---\n// Maintain in repo: example-server-template\nname: test\n' > "${T}/.github/workflows/test.yml"
+    git -C "${T}" add .pre-commit-config.yaml .github/workflows/test.yml
+    run_hook "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
 @test "adding a new workflow file in a non-template repo requires no ownership marker" {
     local T
     T="$(make_repo feature/maintain-new-file-nontemplate-test)"
@@ -975,6 +1006,40 @@ assert_workflow_named_allowed() {
     git -C "${T}" add .globalconfig
     run_hook "${T}"
     [ "${status}" -eq 1 ]
+}
+
+# JavaScript has no # comment, so eslint.config.cjs names its owner in a //
+# comment.
+@test "editing .github/linters/eslint.config.cjs is allowed in the repo its // owner line names" {
+    local T
+    T="$(make_repo feature/slash-owner-line-test)"
+    stage_owner_declared_edit "${T}" .github/linters/eslint.config.cjs funfair-server-template //
+    run_hook "${T}"
+    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+}
+
+@test "editing .github/linters/eslint.config.cjs is rejected in a repo its // owner line does not name" {
+    local T
+    T="$(make_repo feature/slash-owner-line-other-repo-test)"
+    stage_owner_declared_edit "${T}" .github/linters/eslint.config.cjs funfair-server-template //
+    git -C "${T}" remote set-url origin "git@github.com:credfeto/some-service.git"
+    assert_linter_config_guard_rejects "${T}" .github/linters/eslint.config.cjs
+}
+
+@test "an indented // owner line does not make a protected file editable" {
+    assert_owner_declared_edit_rejected .github/linters/eslint.config.cjs funfair-server-template "  //"
+}
+
+@test "a // owner line does not make CONTRIBUTING.md editable in the repo it names" {
+    assert_owner_declared_edit_rejected CONTRIBUTING.md some-service //
+}
+
+@test "a // owner line does not make .ai-instructions editable in the repo it names" {
+    assert_owner_declared_edit_rejected .ai-instructions funfair-server-template //
+}
+
+@test "a // owner line does not make an ai/global/*.md editable in the repo it names" {
+    assert_owner_declared_edit_rejected ai/global/test.md funfair-server-template //
 }
 
 @test "staging .gitleaks.toml in non-hooks repo is rejected" {
