@@ -239,6 +239,17 @@ CHANGELOG_EOF
     [ "${status}" -eq 0 ]
 }
 
+@test "blank CHANGELOG.md whose path starts with a dash in a *-template repo passes" {
+    local T
+    T="$(make_repo feature/changelog-template-dash-path-test)"
+    git -C "${T}" remote add origin "git@github.com:credfeto/cs-template.git"
+    mkdir -p "${T}/-docs"
+    printf '%s\n' "${PRISTINE_CHANGELOG}" > "${T}/-docs/CHANGELOG.md"
+    git -C "${T}" add -- -docs/CHANGELOG.md
+    run_check_changelog "${T}" "${FAKE_BIN}" < /dev/null
+    [ "${status}" -eq 0 ]
+}
+
 # ── all-files mode ────────────────────────────────────────────────────────────
 
 @test "default mode skips a tracked but unstaged CHANGELOG.md (nothing to lint)" {
@@ -290,17 +301,6 @@ CHANGELOG_EOF
     [[ "${output}" == *"fixed-by-fake-dotnet"* ]]
 }
 
-@test "blank CHANGELOG.md whose path starts with a dash in a *-template repo passes" {
-    local T
-    T="$(make_repo feature/changelog-template-dash-path-test)"
-    git -C "${T}" remote add origin "git@github.com:credfeto/cs-template.git"
-    mkdir -p "${T}/-docs"
-    printf '%s\n' "${PRISTINE_CHANGELOG}" > "${T}/-docs/CHANGELOG.md"
-    git -C "${T}" add -- -docs/CHANGELOG.md
-    run_check_changelog "${T}" "${FAKE_BIN}" < /dev/null
-    [ "${status}" -eq 0 ]
-}
-
 @test "all-files mode runs the *-template blank-check against an unstaged CHANGELOG.md" {
     local T
     T="$(make_repo feature/changelog-allfiles-template-blank-test)"
@@ -314,6 +314,8 @@ CHANGELOG_EOF
     [ "${status}" -eq 1 ]
     [[ "${output}" == *"must keep CHANGELOG.md blank"* ]]
 }
+
+# ── unknown argument ──────────────────────────────────────────────────────────
 
 @test "check-changelog rejects an unknown argument" {
     local T
