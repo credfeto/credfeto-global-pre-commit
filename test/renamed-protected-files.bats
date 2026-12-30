@@ -18,20 +18,12 @@ stage_rename() {
     git -C "$1" mv "$2" "$3"
 }
 
-# Asserts the last hook run was rejected with the guard heading $1, listing
-# the old path $2. Reads ${status} and ${output} as run_hook set them.
-assert_rename_rejected() {
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *"$1"* ]] || fail_with_run_output "${status}" "${output}" 1
-    [[ "${output}" == *$'\n'"  $2"$'\n'* ]] || fail_with_run_output "${status}" "${output}" 1
-}
-
 @test "renaming CONTRIBUTING.md away is rejected by the linter config guard" {
     local T
     T="$(make_repo feature/rename-contributing-test)"
     stage_rename "${T}" CONTRIBUTING.md other.md '# Contributing'
     run_hook "${T}"
-    assert_rename_rejected "Linter/style config files cannot be added, changed, or deleted:" CONTRIBUTING.md
+    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" CONTRIBUTING.md
 }
 
 @test "renaming a file out of .github/linters/ is rejected by the linter config guard" {
@@ -39,7 +31,7 @@ assert_rename_rejected() {
     T="$(make_repo feature/rename-linters-folder-test)"
     stage_rename "${T}" .github/linters/custom.txt docs/custom.txt 'rule: on'
     run_hook "${T}"
-    assert_rename_rejected "Linter/style config files cannot be added, changed, or deleted:" .github/linters/custom.txt
+    assert_guard_rejected "Linter/style config files cannot be added, changed, or deleted:" "${status}" "${output}" .github/linters/custom.txt
 }
 
 @test "renaming CONTRIBUTING.md away in cs-template is allowed (whitelisted)" {
@@ -57,7 +49,7 @@ assert_rename_rejected() {
     git -C "${T}" remote add origin "git@github.com:credfeto/some-service.git"
     stage_rename "${T}" .github/workflows/test.yml .github/workflows/renamed.yml $'---\n# Maintain in repo: owner-repo\nname: test'
     run_hook "${T}"
-    assert_rename_rejected "Workflow/action files maintained in another repo cannot be added, changed, or deleted:" .github/workflows/test.yml
+    assert_guard_rejected "Workflow/action files maintained in another repo cannot be added, changed, or deleted:" "${status}" "${output}" .github/workflows/test.yml
 }
 
 @test "renaming an ai/local/*.md away in hooks repo is rejected" {
@@ -65,7 +57,7 @@ assert_rename_rejected() {
     T="$(make_repo feature/rename-ai-local-hooks-test)"
     stage_rename "${T}" ai/local/notes.instructions.md docs/notes.md '# local notes'
     run_hook_as_hooks_repo "${T}"
-    assert_rename_rejected "Protected files cannot be added or changed:" ai/local/notes.instructions.md
+    assert_guard_rejected "Protected files cannot be added or changed:" "${status}" "${output}" ai/local/notes.instructions.md
 }
 
 # A non-.md file, because the linter config guard rejects ai/global/*.md
@@ -75,7 +67,7 @@ assert_rename_rejected() {
     T="$(make_repo feature/rename-ai-global-test)"
     stage_rename "${T}" ai/global/notes.txt docs/notes.txt 'notes'
     run_hook "${T}"
-    assert_rename_rejected "Template-only files cannot be changed in this repository:" ai/global/notes.txt
+    assert_guard_rejected "Template-only files cannot be changed in this repository:" "${status}" "${output}" ai/global/notes.txt
 }
 
 @test "a commit holding only a rename of an unprotected file is allowed" {
