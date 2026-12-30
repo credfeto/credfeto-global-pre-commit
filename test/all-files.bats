@@ -38,7 +38,8 @@ SHELLCHECK_CONFIG='repos:
     git -C "${T}" add .pre-commit-config.yaml README.md
     git -C "${T}" commit --quiet --no-verify -m seed
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"nothing is staged; commit would be empty"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 # ── branch guard ──────────────────────────────────────────────────────────────
@@ -66,7 +67,9 @@ SHELLCHECK_CONFIG='repos:
     git -C "${T}" add .pre-commit-config.yaml bad.sh
     git -C "${T}" commit --quiet --no-verify -m seed
     run_hook_all_files "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"In bad.sh line 3:"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"pre-commit (project config)"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "all-files mode passes when tracked files are clean" {
@@ -91,5 +94,6 @@ SHELLCHECK_CONFIG='repos:
     printf '# Test\n' > "${T}/README.md"
     git -C "${T}" add .pre-commit-config.yaml README.md
     run_in_hook_env "${T}" "${TEST_PATH}" sh "${HOOK}" --bogus
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"unknown argument: --bogus"* ]] || fail_with_run_output "${status}" "${output}" 1
 }

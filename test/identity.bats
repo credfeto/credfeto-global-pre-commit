@@ -101,7 +101,9 @@ run_check_identity() {
     printf 'hello\n' > "${T}/file.txt"
     git -C "${T}" add file.txt
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"git user.email is not set"* ]] || fail_with_run_output "${status}" "${output}" 1
+    [[ "${output}" == *"git identity check"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "hook passes with a valid identity" {
