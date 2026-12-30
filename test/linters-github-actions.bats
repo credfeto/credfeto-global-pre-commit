@@ -142,8 +142,7 @@ jobs:
     mkdir -p "${T}/.github/workflows"
     printf 'name: Valid\non: push\npermissions: {}\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo "Hello World"\n' > "${T}/.github/workflows/valid.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/workflows/valid.yml"
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
 
 @test "composite action with a template injection is rejected by zizmor" {
@@ -167,8 +166,7 @@ jobs:
     mkdir -p "${T}/.github/actions/good-action"
     printf 'name: "Good Action"\ndescription: "Valid composite action"\nruns:\n  using: composite\n  steps:\n    - run: echo "hello"\n      shell: bash\n' > "${T}/.github/actions/good-action/action.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/actions/good-action/action.yml"
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
 
 # The config is left untracked, as a consuming repo's would already be
@@ -182,8 +180,7 @@ jobs:
     printf 'rules:\n  template-injection:\n    ignore:\n      - broken.yml\n' > "${T}/.github/linters/zizmor.yml"
     printf '%s' "${ZIZMOR_INJECTION_WORKFLOW}" > "${T}/.github/workflows/broken.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/workflows/broken.yml"
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
 
 # ── run-zizmor wrapper ────────────────────────────────────────────────────────

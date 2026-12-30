@@ -39,8 +39,7 @@ stage_rename() {
     T="$(make_repo feature/rename-contributing-cs-template-test)"
     git -C "${T}" remote add origin "git@github.com:credfeto/cs-template.git"
     stage_rename "${T}" CONTRIBUTING.md other.md '# Contributing'
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
 
 @test "renaming a workflow maintained in a different repo is rejected" {
@@ -74,6 +73,5 @@ stage_rename() {
     local T
     T="$(make_repo feature/rename-unprotected-test)"
     stage_rename "${T}" notes.txt docs/notes.txt 'notes'
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
