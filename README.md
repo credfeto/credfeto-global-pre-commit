@@ -741,9 +741,10 @@ issue across the tracked tree with no commit in progress, not just to report
 on it.
 
 The protected/linter-config-file guards (blocking staged changes to
-`.shellcheckrc`, `.ai-instructions`, `ai/global/`, etc.) still key off
-whatever is staged, in both modes: they guard commit *content*, not the
-tracked tree, so they are unaffected by `--all-files`.
+`.shellcheckrc`, `.ai-instructions`, `ai/global/`, `.github/linters/` and any
+symlink into it, etc.) still key off whatever is staged, in both modes: they
+guard commit *content*, not the tracked tree, so they are unaffected by
+`--all-files`.
 
 An unrecognised argument is rejected with a non-zero exit and an error
 message; the default no-argument invocation is unaffected by this mode.
