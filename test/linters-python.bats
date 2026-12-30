@@ -35,7 +35,7 @@ FLAKE8_CONFIG='repos:
     printf 'def bad():\n    print(undefined_var)\n' > "${T}/bad.py"
     git -C "${T}" add .pre-commit-config.yaml bad.py
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by pylint "${status}" "${output}"
 }
 
 @test "clean Python file passes pylint" {
@@ -59,7 +59,7 @@ FLAKE8_CONFIG='repos:
     printf 'import os\n\n\ndef greet(name):\n    return f"Hello, {name}"\n' > "${T}/bad.py"
     git -C "${T}" add .pre-commit-config.yaml bad.py
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by flake8 "${status}" "${output}"
 }
 
 @test "clean Python file passes flake8" {

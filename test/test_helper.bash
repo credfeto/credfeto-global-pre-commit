@@ -422,6 +422,20 @@ fail_with_run_output() {
     return 1
 }
 
+# assert_rejected_by <hook id> <status> <output>
+# Succeeds when a run exited 1 and <hook id> is the one hook pre-commit
+# reported as failing. pre-commit prints a `- hook id: <id>` line only for a
+# hook that failed (the hook drops the lines --verbose adds for the others), so
+# all of those lines together must be exactly the one for <hook id>. A run that
+# failed before any hook ran, such as on a config error, has none.
+assert_rejected_by() {
+    local _reported
+    _reported="$(grep -e '^- hook id: ' <<< "$3" || true)"
+    if [ "$2" -ne 1 ] || [ "${_reported}" != "- hook id: $1" ]; then
+        fail_with_run_output "$2" "$3" "1, with $1 the only failing hook"
+    fi
+}
+
 # Creates an isolated git repository in BATS_TEST_TMPDIR on the given branch
 # (default: feature/acceptance-test) and prints its path. Configured with a
 # valid identity and GPG signing key so check-identity passes by default;
