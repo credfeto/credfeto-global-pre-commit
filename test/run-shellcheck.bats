@@ -32,8 +32,14 @@ case "$_content" in
         echo "shellcheck: out of memory" >&2
         exit 251
         ;;
+    *SIMULATE_NOT_RUNNABLE*) exit 126 ;;
+    *SIMULATE_NOT_FOUND*)
+        echo "shellcheck: error while loading shared libraries: libHSDiff.so: cannot open shared object file: No such file or directory" >&2
+        exit 127
+        ;;
     *SIMULATE_HANG*) exec sleep 30 ;;
     *SIMULATE_KILLED*) kill -9 $$ ;;
+    *SIMULATE_UNKNOWN_EXIT*) exit 99 ;;
     *SIMULATE_FINDING*)
         echo "In $_last line 1: SC2086 (info): Double quote to prevent globbing"
         exit 1
@@ -118,7 +124,85 @@ run_with_stub() {
     printf 'SIMULATE_KILLED\n' > killed.sh
     run_with_stub "${RUN_SHELLCHECK}" -- killed.sh
     [ "${status}" -eq 2 ]
+    [[ "${output}" == *"killed.sh: shellcheck was killed (exit 137): it exceeded the time cap of 120s (SHELLCHECK_TIMEOUT_SECONDS)"* ]]
+}
+
+@test "a killed shellcheck (exit 137) is not blamed on the time cap when that cap is disabled" {
+    printf 'SIMULATE_KILLED\n' > killed.sh
+    run_with_stub env SHELLCHECK_TIMEOUT_SECONDS=0 "${RUN_SHELLCHECK}" -- killed.sh
+    [ "${status}" -eq 2 ]
     [[ "${output}" == *"killed.sh: shellcheck was killed (exit 137)"* ]]
+    [[ "${output}" != *"time cap"* ]]
+}
+
+@test "a killed shellcheck (exit 137) is not blamed on the time cap when timeout is not installed" {
+    printf 'SIMULATE_KILLED\n' > killed.sh
+    # Only the stub shellcheck and the cat it uses are on PATH, so no timeout.
+    link_host_tool cat "${STUB_DIR}"
+    run env PATH="${STUB_DIR}" SHELLCHECK_MEMORY_LIMIT_BYTES=0 "${RUN_SHELLCHECK}" -- killed.sh
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"warning: timeout is not installed"* ]]
+    [[ "${output}" == *"killed.sh: shellcheck was killed (exit 137)"* ]]
+    [[ "${output}" != *"exceeded the time cap"* ]]
+}
+
+@test "running out of memory (exit 251) is not blamed on the memory cap when that cap is disabled" {
+    printf 'SIMULATE_OOM\n' > huge.sh
+    run_with_stub env SHELLCHECK_MEMORY_LIMIT_BYTES=0 "${RUN_SHELLCHECK}" -- huge.sh
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"huge.sh: shellcheck ran out of memory (exit 251)"* ]]
+    [[ "${output}" != *"memory cap"* ]]
+}
+
+@test "an unknown exit status is reported as a possible memory-cap hit when that cap is set" {
+    printf 'SIMULATE_UNKNOWN_EXIT\n' > odd.sh
+    run_with_stub "${RUN_SHELLCHECK}" -- odd.sh
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"odd.sh: shellcheck did not complete (exit 99), possibly because it hit the memory cap of 6442450944 bytes (SHELLCHECK_MEMORY_LIMIT_BYTES)"* ]]
+}
+
+@test "an unknown exit status is not blamed on the memory cap when that cap is disabled" {
+    printf 'SIMULATE_UNKNOWN_EXIT\n' > odd.sh
+    run_with_stub env SHELLCHECK_MEMORY_LIMIT_BYTES=0 "${RUN_SHELLCHECK}" -- odd.sh
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"odd.sh: shellcheck did not complete (exit 99)"* ]]
+    [[ "${output}" != *"memory cap"* ]]
+}
+
+@test "run-shellcheck reports a shellcheck that cannot load its libraries (exit 127) as not started, not as a cap hit" {
+    printf 'SIMULATE_NOT_FOUND\n' > broken.sh
+    run_with_stub "${RUN_SHELLCHECK}" -- broken.sh
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"broken.sh: shellcheck could not be started (exit 127)"* ]]
+    [[ "${output}" == *"error while loading shared libraries"* ]]
+    [[ "${output}" == *"if that works, the memory cap of 6442450944 bytes (SHELLCHECK_MEMORY_LIMIT_BYTES) may be too small"* ]]
+    [[ "${output}" != *"possibly because it hit the memory cap"* ]]
+}
+
+@test "run-shellcheck reports a shellcheck that is not executable (exit 126) as not started, not as a cap hit" {
+    printf 'SIMULATE_NOT_RUNNABLE\n' > denied.sh
+    run_with_stub env SHELLCHECK_MEMORY_LIMIT_BYTES=1073741824 "${RUN_SHELLCHECK}" -- denied.sh
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"denied.sh: shellcheck could not be started (exit 126)"* ]]
+    [[ "${output}" == *"if that works, the memory cap of 1073741824 bytes (SHELLCHECK_MEMORY_LIMIT_BYTES) may be too small"* ]]
+    [[ "${output}" != *"possibly because it hit the memory cap"* ]]
+}
+
+@test "stdin mode reports a shellcheck that cannot be started as not started, not as a cap hit" {
+    # shellcheck disable=SC2016
+    run_with_stub sh -c 'printf "SIMULATE_NOT_FOUND\n" | "$1" -f json -' _ "${RUN_SHELLCHECK}"
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"<stdin>: shellcheck could not be started (exit 127)"* ]]
+    [[ "${output}" == *"if that works, the memory cap of 6442450944 bytes (SHELLCHECK_MEMORY_LIMIT_BYTES) may be too small"* ]]
+    [[ "${output}" != *"possibly because it hit the memory cap"* ]]
+}
+
+@test "a shellcheck that cannot be started is not blamed on the memory cap when that cap is disabled" {
+    printf 'SIMULATE_NOT_FOUND\n' > broken.sh
+    run_with_stub env SHELLCHECK_MEMORY_LIMIT_BYTES=0 "${RUN_SHELLCHECK}" -- broken.sh
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"broken.sh: shellcheck could not be started (exit 127)"* ]]
+    [[ "${output}" != *"memory cap"* ]] # no cap is set, so none is suggested
 }
 
 @test "SHELLCHECK_MEMORY_LIMIT_BYTES overrides the memory cap" {
@@ -141,6 +225,20 @@ run_with_stub() {
     run_with_stub env RUN_SHELLCHECK_NO_PRLIMIT_TEST_OVERRIDE=1 "${RUN_SHELLCHECK}" -- huge.sh
     [ "${status}" -eq 2 ]
     [[ "${output}" == *"huge.sh: shellcheck exceeded the memory cap"* ]]
+}
+
+@test "a memory cap that ulimit -v cannot set is not reported as a memory-cap hit" {
+    printf '#!/bin/sh\n' > a.sh
+    # A 2 GiB hard limit makes ulimit -v refuse the default 6 GiB cap, because
+    # only a privileged process can raise its hard limit.
+    # shellcheck disable=SC2016
+    run_with_stub env RUN_SHELLCHECK_NO_PRLIMIT_TEST_OVERRIDE=1 \
+        sh -c 'ulimit -v 2097152 && exec "$1" -- a.sh' _ "${RUN_SHELLCHECK}"
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"could not set the memory cap with ulimit -v"* ]]
+    [[ "${output}" == *"a.sh: shellcheck was not run because a cap could not be applied (exit 125)"* ]]
+    [[ "${output}" != *"possibly because it hit the memory cap"* ]]
+    [ ! -e "${STUB_LOG}" ]
 }
 
 @test "a cap of 0 disables the memory cap" {
