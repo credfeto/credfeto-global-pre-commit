@@ -162,6 +162,5 @@ make_npm_repo() {
     git -C "${T}" rm --quiet -- fóo.txt
     printf 'changed\n' > "${T}/plain.txt"
     git -C "${T}" add -- plain.txt
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
