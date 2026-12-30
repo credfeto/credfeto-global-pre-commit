@@ -76,10 +76,11 @@ jobs:
 }
 
 @test "broken workflow among several is still rejected under require_serial" {
-    # require_serial: true (added for #205) makes pre-commit run actionlint as
-    # a single process over all matched files instead of sharding them across
-    # concurrent processes. This confirms that serialising does not mask a
-    # real finding when multiple workflow files are checked together.
+    # require_serial: true makes pre-commit run actionlint as a single process
+    # over all matched files instead of sharding them across concurrent
+    # processes, which race for firejail's lockfile where shellcheck is
+    # firejail-wrapped. This confirms that serialising does not mask a real
+    # finding when multiple workflow files are checked together.
     require_tools actionlint pre-commit
     local T
     T="$(make_repo feature/serial-multi-workflow-test)"

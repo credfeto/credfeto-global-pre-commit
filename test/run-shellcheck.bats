@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # Tests for src/scripts/run-shellcheck, the wrapper that runs shellcheck one
-# file per process under a memory and a time cap (#322). A stub shellcheck on
+# file per process under a memory and a time cap. A stub shellcheck on
 # PATH stands in for the real one: it logs each call and simulates findings,
 # running out of memory, hanging or being killed from markers in its input.
 

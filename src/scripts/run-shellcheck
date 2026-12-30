@@ -2,7 +2,7 @@
 # Runs shellcheck under a memory and a time cap, one file per shellcheck
 # process, so a pathological input fails that file's check instead of growing
 # until the host's OOM killer picks a victim (shellcheck 0.11 has been seen to
-# reach several GB on a single ~1 MB file). See #322.
+# reach several GB on a single ~1 MB file).
 #
 # Usage: run-shellcheck [shellcheck-option...] [--] file...
 #        run-shellcheck shellcheck-argument... -
