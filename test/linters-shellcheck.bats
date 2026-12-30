@@ -75,7 +75,7 @@ greet
     printf '#!/bin/sh\nvar=hello\n[ $var == x ] && echo "match"\n' > "${T}/test.sh"
     git -C "${T}" add .pre-commit-config.yaml test.sh
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by shellcheck "${status}" "${output}"
 }
 
 @test "clean shell script passes" {
@@ -102,7 +102,7 @@ greet
     printf '%s' "${SOURCING_SCRIPT}" > "${T}/main.sh"
     git -C "${T}" add .pre-commit-config.yaml lib/common main.sh
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by shellcheck "${status}" "${output}"
     [[ "${output}" == *"lib/common"* ]]
 }
 
@@ -128,7 +128,7 @@ greet
     printf '%s' "${BROKEN_SHELL_LIBRARY}" > "${T}/lib/common"
     git -C "${T}" add .pre-commit-config.yaml lib/common
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by shellcheck-libraries "${status}" "${output}"
     [[ "${output}" == *"lib/common"* ]]
 }
 
@@ -141,7 +141,7 @@ greet
     printf '%s' "${BROKEN_SHELL_LIBRARY}" > "${T}/-x/common"
     git -C "${T}" add -- .pre-commit-config.yaml -x/common
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by shellcheck-libraries "${status}" "${output}"
     [[ "${output}" == *"-x/common"* ]]
     [[ "${output}" == *"SC2155"* ]]
 }

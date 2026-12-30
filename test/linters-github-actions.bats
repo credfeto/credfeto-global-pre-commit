@@ -60,7 +60,7 @@ jobs:
     printf "name: Broken\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"\${{ steps.undefined.outputs.value }}\"\n" > "${T}/.github/workflows/broken.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/workflows/broken.yml"
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by actionlint "${status}" "${output}"
 }
 
 @test "valid GitHub Actions workflow passes" {
@@ -90,7 +90,7 @@ jobs:
     printf "name: Broken\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo \"\${{ steps.undefined.outputs.value }}\"\n" > "${T}/.github/workflows/broken.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/workflows/valid-one.yml" ".github/workflows/valid-two.yml" ".github/workflows/broken.yml"
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by actionlint "${status}" "${output}"
 }
 
 # ── composite-action-lint ─────────────────────────────────────────────────────
@@ -104,7 +104,7 @@ jobs:
     printf 'name: "Bad Action"\ndescription: "Missing shell"\nruns:\n  using: composite\n  steps:\n    - run: echo "hello"\n' > "${T}/.github/actions/bad-action/action.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/actions/bad-action/action.yml"
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    assert_rejected_by composite-action-lint "${status}" "${output}"
 }
 
 @test "valid composite action (shell specified) passes" {
@@ -130,7 +130,7 @@ jobs:
     printf '%s' "${ZIZMOR_INJECTION_WORKFLOW}" > "${T}/.github/workflows/broken.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/workflows/broken.yml"
     run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    assert_rejected_by zizmor "${status}" "${output}"
     [[ "${output}" == *"template-injection"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
@@ -155,7 +155,7 @@ jobs:
     printf "name: \"Bad Action\"\ndescription: \"Template injection\"\nruns:\n  using: composite\n  steps:\n    - run: echo \"\${{ github.event.issue.title }}\"\n      shell: bash\n" > "${T}/.github/actions/bad-action/action.yml"
     git -C "${T}" add .pre-commit-config.yaml ".github/actions/bad-action/action.yml"
     run_hook "${T}"
-    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    assert_rejected_by zizmor "${status}" "${output}"
     [[ "${output}" == *"template-injection"* ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
