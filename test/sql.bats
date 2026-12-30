@@ -22,7 +22,7 @@ _sql_tools_available() {
     fi
     local T
     T="$(make_repo feature/invalid-sql-test)"
-    # .sqlfluff/.tsqllintrc are on the protected-everywhere list (#187) and can
+    # .sqlfluff/.tsqllintrc are on the protected-everywhere list and can
     # never be added through the real hook, so they must be committed as a
     # baseline (hook bypassed via a scratch core.hooksPath, same pattern as
     # test/core.bats) before the diff under test; otherwise this test would
