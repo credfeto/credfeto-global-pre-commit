@@ -227,6 +227,20 @@ run_with_stub() {
     [[ "${output}" == *"huge.sh: shellcheck exceeded the memory cap"* ]]
 }
 
+@test "a memory cap that ulimit -v cannot set is not reported as a memory-cap hit" {
+    printf '#!/bin/sh\n' > a.sh
+    # A 2 GiB hard limit makes ulimit -v refuse the default 6 GiB cap, because
+    # only a privileged process can raise its hard limit.
+    # shellcheck disable=SC2016
+    run_with_stub env RUN_SHELLCHECK_NO_PRLIMIT_TEST_OVERRIDE=1 \
+        sh -c 'ulimit -v 2097152 && exec "$1" -- a.sh' _ "${RUN_SHELLCHECK}"
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"could not set the memory cap with ulimit -v"* ]]
+    [[ "${output}" == *"a.sh: shellcheck was not run because a cap could not be applied (exit 125)"* ]]
+    [[ "${output}" != *"possibly because it hit the memory cap"* ]]
+    [ ! -e "${STUB_LOG}" ]
+}
+
 @test "a cap of 0 disables the memory cap" {
     printf '#!/bin/sh\n' > a.sh
     run_with_stub env SHELLCHECK_MEMORY_LIMIT_BYTES=0 SHELLCHECK_TIMEOUT_SECONDS=0 "${RUN_SHELLCHECK}" -- a.sh
