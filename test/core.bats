@@ -83,12 +83,6 @@ make_linked_config_repo() {
     printf '%s' "${_t}"
 }
 
-# Runs the hook in the repo $1 and asserts it allows the staged change.
-assert_hook_allows() {
-    run_hook "$1"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
-}
-
 # Asserts the linter config guard rejects an edit to $1 (a file path relative to
 # the repo root) in the repo $2, even though the committed copy's owner line,
 # which starts with the comment marker $3 (default: #), names that repo.
@@ -105,8 +99,7 @@ assert_owner_declared_edit_allowed_in_cs_template() {
     local T
     T="$(make_repo feature/owner-declared-cs-template-edit-test)"
     stage_owner_declared_edit "${T}" "$1" cs-template
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
 
 # Stages a new workflow file .github/workflows/$1 (a file name that is also a
@@ -121,8 +114,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf -- '---\nname: %s\n' "${1%.*}" > "${T}/.github/workflows/$1"
     git -C "${T}" add .pre-commit-config.yaml ".github/workflows/$1"
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
 
 # ── nothing staged ────────────────────────────────────────────────────────────
@@ -929,8 +921,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf -- '---\n// Maintain in repo: example-server-template\nname: test\n' > "${T}/.github/workflows/test.yml"
     git -C "${T}" add .pre-commit-config.yaml .github/workflows/test.yml
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
 
 @test "adding a new workflow file in a non-template repo requires no ownership marker" {
@@ -1015,8 +1006,7 @@ assert_workflow_named_allowed() {
     local T
     T="$(make_repo feature/slash-owner-line-test)"
     stage_owner_declared_edit "${T}" .github/linters/eslint.config.cjs funfair-server-template //
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
 
 @test "editing .github/linters/eslint.config.cjs is rejected in a repo its // owner line does not name" {
@@ -1254,8 +1244,7 @@ assert_workflow_named_allowed() {
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
     printf '[allowlist]\n' > "${T}/.gitleaks"
     git -C "${T}" add .pre-commit-config.yaml .gitleaks
-    run_hook "${T}"
-    [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" 0
+    assert_hook_allows "${T}"
 }
 
 @test "staging zizmor.yml in non-hooks repo is rejected" {
