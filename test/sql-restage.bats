@@ -217,8 +217,8 @@ assert_content() {
     assert_content "$(printf 'SELECT 1;\n-- fixed')" "$(git -C "${T}" show :two.sql)"
 }
 
-# A failed re-stage must stop the commit: the hook used to ignore git add's
-# exit status, so the commit went ahead with the unfixed SQL.
+# A failed re-stage must stop the commit: if the hook ignored git add's exit
+# status, the commit would go ahead with the unfixed SQL.
 @test "hook fails when git add cannot re-stage the fixed staged SQL file" {
     local T _shim_dir
     T="$(make_sql_repo feature/sql-restage-add-fails query.sql)"
@@ -247,7 +247,7 @@ assert_content() {
 
 # git is wrapped by a stub that fails only the "git diff --name-only -z" call
 # the hook makes to list the files sqlfluff fix modified: piped, that failure
-# used to read as "nothing modified", so nothing was re-staged.
+# would read as "nothing modified", so nothing would be re-staged.
 @test "hook --all-files fails when git diff cannot list the fixed SQL files" {
     local T _shim_dir _stub_dir
     T="$(make_sql_repo feature/sql-restage-all-files-diff-fails one.sql)"

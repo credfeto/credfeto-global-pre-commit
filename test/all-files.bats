@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # Acceptance tests for the --all-files baseline mode.
-# Default (no-arg) invocation must stay byte-for-byte unchanged; --all-files
+# Default (no-arg) invocation must abort when nothing is staged; --all-files
 # must run every category check against the full tracked tree (git ls-files)
 # regardless of what is staged, and skip the mid-commit-only guards.
 
