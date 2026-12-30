@@ -238,6 +238,52 @@ run_check() {
     done
 }
 
+@test "BenchmarkDotNet using directives alone do not mark a benchmark project" {
+    local T _directive
+    for _directive in 'global using BenchmarkDotNet.Attributes;' 'using static BenchmarkDotNet.Running.BenchmarkRunner;'; do
+        rm -rf "${BATS_TEST_TMPDIR}/repo"
+        T="$(make_names_repo)"
+        write_project "${T}" src/Foo.Perf Foo.Perf
+        printf '%s\n' "${_directive}" > "${T}/src/Foo.Perf/Usings.cs"
+        stage_all "${T}"
+        run_check "${T}"
+        [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" "zero for '${_directive}'"
+    done
+}
+
+@test "a [Benchmark] attribute alone does not mark a benchmark project" {
+    local T
+    T="$(make_names_repo)"
+    write_project "${T}" src/Foo.Perf Foo.Perf
+    printf 'namespace Foo.Perf;\n\npublic sealed class SampleBench\n{\n    [Benchmark(Baseline = true)]\n    public void Run() { }\n}\n' \
+        > "${T}/src/Foo.Perf/SampleBench.cs"
+    stage_all "${T}"
+    run_check "${T}"
+    [ "${status}" -eq 0 ]
+}
+
+@test "BenchmarkDotNet text inside string literals (analyzer tests) is not a benchmark marker" {
+    local T
+    T="$(make_names_repo)"
+    write_project "${T}" src/Foo.CodeAnalysis.Tests Foo.CodeAnalysis.Tests
+    printf 'namespace Foo.CodeAnalysis.Tests;\n\npublic sealed class AnalyzerTests\n{\n    private const string Source = @"\nusing BenchmarkDotNet.Attributes;\n\npublic sealed class X\n{\n    [Benchmark]\n    public void Run() { }\n}";\n}\n' \
+        > "${T}/src/Foo.CodeAnalysis.Tests/AnalyzerTests.cs"
+    stage_all "${T}"
+    run_check "${T}"
+    [ "${status}" -eq 0 ]
+}
+
+@test "the Benchmark<T>() helper's own declaration is not a runner call" {
+    local T
+    T="$(make_names_repo)"
+    write_project "${T}" src/Foo.Test.Common Foo.Test.Common
+    printf 'namespace Foo.Test.Common;\n\npublic abstract class LoggingTestBase\n{\n    protected static (Summary summary, AccumulationLogger logger) Benchmark<TBenchmark>()\n    {\n        return default;\n    }\n}\n' \
+        > "${T}/src/Foo.Test.Common/LoggingTestBase.cs"
+    stage_all "${T}"
+    run_check "${T}"
+    [ "${status}" -eq 0 ]
+}
+
 # ── failing cases ─────────────────────────────────────────────────────────────
 
 @test "a misnamed project calling BenchmarkRunner.RunAsync fails without a FunFair.Test solution" {
@@ -318,52 +364,6 @@ run_check() {
     run_check "${T}"
     [ "${status}" -ne 0 ]
     [[ "${output}" == *'src/Foo.Perf/Foo.Perf.csproj: project name Foo.Perf is not'* ]]
-}
-
-@test "BenchmarkDotNet using directives alone do not mark a benchmark project" {
-    local T _directive
-    for _directive in 'global using BenchmarkDotNet.Attributes;' 'using static BenchmarkDotNet.Running.BenchmarkRunner;'; do
-        rm -rf "${BATS_TEST_TMPDIR}/repo"
-        T="$(make_names_repo)"
-        write_project "${T}" src/Foo.Perf Foo.Perf
-        printf '%s\n' "${_directive}" > "${T}/src/Foo.Perf/Usings.cs"
-        stage_all "${T}"
-        run_check "${T}"
-        [ "${status}" -eq 0 ] || fail_with_run_output "${status}" "${output}" "zero for '${_directive}'"
-    done
-}
-
-@test "a [Benchmark] attribute alone does not mark a benchmark project" {
-    local T
-    T="$(make_names_repo)"
-    write_project "${T}" src/Foo.Perf Foo.Perf
-    printf 'namespace Foo.Perf;\n\npublic sealed class SampleBench\n{\n    [Benchmark(Baseline = true)]\n    public void Run() { }\n}\n' \
-        > "${T}/src/Foo.Perf/SampleBench.cs"
-    stage_all "${T}"
-    run_check "${T}"
-    [ "${status}" -eq 0 ]
-}
-
-@test "BenchmarkDotNet text inside string literals (analyzer tests) is not a benchmark marker" {
-    local T
-    T="$(make_names_repo)"
-    write_project "${T}" src/Foo.CodeAnalysis.Tests Foo.CodeAnalysis.Tests
-    printf 'namespace Foo.CodeAnalysis.Tests;\n\npublic sealed class AnalyzerTests\n{\n    private const string Source = @"\nusing BenchmarkDotNet.Attributes;\n\npublic sealed class X\n{\n    [Benchmark]\n    public void Run() { }\n}";\n}\n' \
-        > "${T}/src/Foo.CodeAnalysis.Tests/AnalyzerTests.cs"
-    stage_all "${T}"
-    run_check "${T}"
-    [ "${status}" -eq 0 ]
-}
-
-@test "the Benchmark<T>() helper's own declaration is not a runner call" {
-    local T
-    T="$(make_names_repo)"
-    write_project "${T}" src/Foo.Test.Common Foo.Test.Common
-    printf 'namespace Foo.Test.Common;\n\npublic abstract class LoggingTestBase\n{\n    protected static (Summary summary, AccumulationLogger logger) Benchmark<TBenchmark>()\n    {\n        return default;\n    }\n}\n' \
-        > "${T}/src/Foo.Test.Common/LoggingTestBase.cs"
-    stage_all "${T}"
-    run_check "${T}"
-    [ "${status}" -eq 0 ]
 }
 
 @test "a misnamed project calling BenchmarkRunner.Run fails" {
