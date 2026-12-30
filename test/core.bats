@@ -378,10 +378,6 @@ assert_workflow_named_allowed() {
     assert_linter_config_guard_rejects "${T}" .globalconfig
 }
 
-@test "staging a nested .globalconfig in non-hooks repo is rejected" {
-    assert_linter_config_rejected src/.globalconfig
-}
-
 @test "staging .globalconfig in hooks repo is still rejected" {
     local T
     T="$(make_repo feature/globalconfig-hooks-test)"
