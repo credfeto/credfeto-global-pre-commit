@@ -38,7 +38,10 @@ _sql_tools_available() {
     printf 'SELECT FROM WHERE;\n' > "${T}/broken.sql"
     git -C "${T}" add broken.sql
     run_hook "${T}"
-    [ "${status}" -eq 1 ]
+    [ "${status}" -eq 1 ] || fail_with_run_output "${status}" "${output}" 1
+    # The hook's last line names the step that rejected the commit: tsqllint
+    # runs first where dotnet is installed, sqlfluff otherwise.
+    [[ "${lines[-1]}" =~ \ (dotnet\ tsqllint|sqlfluff\ (fix|lint))$ ]] || fail_with_run_output "${status}" "${output}" 1
 }
 
 @test "valid SQL passes" {
