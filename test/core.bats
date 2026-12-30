@@ -363,43 +363,21 @@ assert_workflow_named_allowed() {
 # ── linter/style config protection (all repos) ───────────────────────────────
 
 @test "staging .shellcheckrc in non-hooks repo is rejected" {
-    local T
-    T="$(make_repo feature/shellcheckrc-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf 'check-sourced=false\n' > "${T}/.shellcheckrc"
-    git -C "${T}" add .pre-commit-config.yaml .shellcheckrc
-    assert_linter_config_guard_rejects "${T}" .shellcheckrc
+    assert_linter_config_rejected .shellcheckrc
 }
 
 @test "staging release.rule-settings.json in non-hooks repo is rejected" {
-    local T
-    T="$(make_repo feature/release-rule-settings-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    mkdir -p "${T}/src"
-    printf '{}\n' > "${T}/src/release.rule-settings.json"
-    git -C "${T}" add .pre-commit-config.yaml src/release.rule-settings.json
-    assert_linter_config_guard_rejects "${T}" src/release.rule-settings.json
+    assert_linter_config_rejected src/release.rule-settings.json
 }
 
 @test "staging pre-release.rule-settings.json in non-hooks repo is rejected" {
-    local T
-    T="$(make_repo feature/pre-release-rule-settings-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    mkdir -p "${T}/src"
-    printf '{}\n' > "${T}/src/pre-release.rule-settings.json"
-    git -C "${T}" add .pre-commit-config.yaml src/pre-release.rule-settings.json
-    assert_linter_config_guard_rejects "${T}" src/pre-release.rule-settings.json
+    assert_linter_config_rejected src/pre-release.rule-settings.json
 }
 
 # ── .globalconfig and friends, protected in ALL repos ────────────────────────
 
 @test "staging .globalconfig in non-hooks repo is rejected" {
-    local T
-    T="$(make_repo feature/globalconfig-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf '<GlobalConfig></GlobalConfig>\n' > "${T}/.globalconfig"
-    git -C "${T}" add .pre-commit-config.yaml .globalconfig
-    assert_linter_config_guard_rejects "${T}" .globalconfig
+    assert_linter_config_rejected .globalconfig
 }
 
 @test "modifying an already-committed .globalconfig in non-hooks repo is rejected (credfeto-database-source-generator#169 scenario)" {
@@ -422,13 +400,7 @@ assert_workflow_named_allowed() {
 }
 
 @test "staging a nested .globalconfig in non-hooks repo is rejected" {
-    local T
-    T="$(make_repo feature/globalconfig-nested-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    mkdir -p "${T}/src"
-    printf '<GlobalConfig></GlobalConfig>\n' > "${T}/src/.globalconfig"
-    git -C "${T}" add .pre-commit-config.yaml src/.globalconfig
-    assert_linter_config_guard_rejects "${T}" src/.globalconfig
+    assert_linter_config_rejected src/.globalconfig
 }
 
 @test "staging .globalconfig in hooks repo is still rejected" {
@@ -442,88 +414,39 @@ assert_workflow_named_allowed() {
 }
 
 @test "staging global.json in non-hooks repo is now rejected" {
-    local T
-    T="$(make_repo feature/globaljson-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf '{"sdk":{"version":"8.0.0"}}\n' > "${T}/global.json"
-    git -C "${T}" add .pre-commit-config.yaml global.json
-    assert_linter_config_guard_rejects "${T}" global.json
+    assert_linter_config_rejected global.json
 }
 
 @test "staging .sqlfluff in non-hooks repo is now rejected" {
-    local T
-    T="$(make_repo feature/sqlfluff-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf '[sqlfluff]\ndialect = tsql\n' > "${T}/.sqlfluff"
-    git -C "${T}" add .pre-commit-config.yaml .sqlfluff
-    assert_linter_config_guard_rejects "${T}" .sqlfluff
+    assert_linter_config_rejected .sqlfluff
 }
 
 @test "staging .tsqllintrc in non-hooks repo is now rejected" {
-    local T
-    T="$(make_repo feature/tsqllintrc-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf '{}\n' > "${T}/.tsqllintrc"
-    git -C "${T}" add .pre-commit-config.yaml .tsqllintrc
-    assert_linter_config_guard_rejects "${T}" .tsqllintrc
+    assert_linter_config_rejected .tsqllintrc
 }
 
 @test "staging Directory.Build.props in non-hooks repo is now rejected" {
-    local T
-    T="$(make_repo feature/directory-build-props-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf '<Project></Project>\n' > "${T}/Directory.Build.props"
-    git -C "${T}" add .pre-commit-config.yaml Directory.Build.props
-    assert_linter_config_guard_rejects "${T}" Directory.Build.props
+    assert_linter_config_rejected Directory.Build.props
 }
 
 @test "staging Directory.Build.targets in non-hooks repo is rejected (issue #277)" {
-    local T
-    T="$(make_repo feature/dbt-root-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf '<Project></Project>\n' > "${T}/Directory.Build.targets"
-    git -C "${T}" add .pre-commit-config.yaml Directory.Build.targets
-    assert_linter_config_guard_rejects "${T}" Directory.Build.targets
+    assert_linter_config_rejected Directory.Build.targets
 }
 
 @test "staging src/Directory.Build.targets in non-hooks repo is rejected (issue #277)" {
-    local T
-    T="$(make_repo feature/dbt-src-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    mkdir -p "${T}/src"
-    printf '<Project></Project>\n' > "${T}/src/Directory.Build.targets"
-    git -C "${T}" add .pre-commit-config.yaml src/Directory.Build.targets
-    assert_linter_config_guard_rejects "${T}" src/Directory.Build.targets
+    assert_linter_config_rejected src/Directory.Build.targets
 }
 
 @test "staging src/Directory.Build.props in non-hooks repo is rejected (issue #277)" {
-    local T
-    T="$(make_repo feature/dbp-src-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    mkdir -p "${T}/src"
-    printf '<Project></Project>\n' > "${T}/src/Directory.Build.props"
-    git -C "${T}" add .pre-commit-config.yaml src/Directory.Build.props
-    assert_linter_config_guard_rejects "${T}" src/Directory.Build.props
+    assert_linter_config_rejected src/Directory.Build.props
 }
 
 @test "staging src/.globalconfig in non-hooks repo is rejected (issue #277)" {
-    local T
-    T="$(make_repo feature/gc-src2-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    mkdir -p "${T}/src"
-    printf '<Project></Project>\n' > "${T}/src/.globalconfig"
-    git -C "${T}" add .pre-commit-config.yaml src/.globalconfig
-    assert_linter_config_guard_rejects "${T}" src/.globalconfig
+    assert_linter_config_rejected src/.globalconfig
 }
 
 @test "staging a file under .github/linters/ in non-hooks repo is now rejected" {
-    local T
-    T="$(make_repo feature/github-linters-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    mkdir -p "${T}/.github/linters"
-    printf 'rules: {}\n' > "${T}/.github/linters/.yamllint.yml"
-    git -C "${T}" add .pre-commit-config.yaml .github/linters/.yamllint.yml
-    assert_linter_config_guard_rejects "${T}" .github/linters/.yamllint.yml
+    assert_linter_config_rejected .github/linters/.yamllint.yml
 }
 
 @test "staging an unrelated dotfile that merely contains lint in its name passes (no broad wildcard, explicit names only)" {
@@ -684,12 +607,7 @@ assert_workflow_named_allowed() {
 # ── linter config guard: .gitignore and CONTRIBUTING.md ───────────────────────
 
 @test "staging root .gitignore in non-hooks repo is rejected (issue #186 follow-up)" {
-    local T
-    T="$(make_repo feature/root-gitignore-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf 'bin/\nobj/\n' > "${T}/.gitignore"
-    git -C "${T}" add .pre-commit-config.yaml .gitignore
-    assert_linter_config_guard_rejects "${T}" .gitignore
+    assert_linter_config_rejected .gitignore
 }
 
 @test "staging a nested .gitignore in non-hooks repo passes (root-only)" {
@@ -704,22 +622,11 @@ assert_workflow_named_allowed() {
 }
 
 @test "staging root CONTRIBUTING.md in non-cs-template repo is rejected" {
-    local T
-    T="$(make_repo feature/root-contributing-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf '# Contributing\n' > "${T}/CONTRIBUTING.md"
-    git -C "${T}" add .pre-commit-config.yaml CONTRIBUTING.md
-    assert_linter_config_guard_rejects "${T}" CONTRIBUTING.md
+    assert_linter_config_rejected CONTRIBUTING.md
 }
 
 @test "staging a nested CONTRIBUTING.md in non-cs-template repo is rejected (any depth)" {
-    local T
-    T="$(make_repo feature/nested-contributing-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    mkdir -p "${T}/.github"
-    printf '# Contributing\n' > "${T}/.github/CONTRIBUTING.md"
-    git -C "${T}" add .pre-commit-config.yaml .github/CONTRIBUTING.md
-    assert_linter_config_guard_rejects "${T}" .github/CONTRIBUTING.md
+    assert_linter_config_rejected .github/CONTRIBUTING.md
 }
 
 @test "staging CONTRIBUTING.md in hooks repo is rejected by the linter config guard" {
@@ -1297,21 +1204,11 @@ assert_workflow_named_allowed() {
 }
 
 @test "staging .gitattributes in non-hooks repo is rejected (was missing entirely)" {
-    local T
-    T="$(make_repo feature/gitattributes-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf '* text=auto\n' > "${T}/.gitattributes"
-    git -C "${T}" add .pre-commit-config.yaml .gitattributes
-    assert_linter_config_guard_rejects "${T}" .gitattributes
+    assert_linter_config_rejected .gitattributes
 }
 
 @test "staging .yamllint.yml in non-hooks repo is rejected (was a pre-existing naming bug)" {
-    local T
-    T="$(make_repo feature/yamllint-nonhooks-test)"
-    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
-    printf 'rules: {}\n' > "${T}/.yamllint.yml"
-    git -C "${T}" add .pre-commit-config.yaml .yamllint.yml
-    assert_linter_config_guard_rejects "${T}" .yamllint.yml
+    assert_linter_config_rejected .yamllint.yml
 }
 
 # ── clean commit ──────────────────────────────────────────────────────────────
