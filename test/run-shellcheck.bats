@@ -132,15 +132,17 @@ run_with_stub() {
     [ "${status}" -eq 2 ]
     [[ "${output}" == *"broken.sh: shellcheck could not be started (exit 127)"* ]]
     [[ "${output}" == *"error while loading shared libraries"* ]]
-    [[ "${output}" != *"memory cap"* ]]
+    [[ "${output}" == *"if that works, the memory cap of 6442450944 bytes (SHELLCHECK_MEMORY_LIMIT_BYTES) may be too small"* ]]
+    [[ "${output}" != *"possibly because it hit the memory cap"* ]]
 }
 
 @test "run-shellcheck reports a shellcheck that is not executable (exit 126) as not started, not as a cap hit" {
     printf 'SIMULATE_NOT_RUNNABLE\n' > denied.sh
-    run_with_stub "${RUN_SHELLCHECK}" -- denied.sh
+    run_with_stub env SHELLCHECK_MEMORY_LIMIT_BYTES=1073741824 "${RUN_SHELLCHECK}" -- denied.sh
     [ "${status}" -eq 2 ]
     [[ "${output}" == *"denied.sh: shellcheck could not be started (exit 126)"* ]]
-    [[ "${output}" != *"memory cap"* ]]
+    [[ "${output}" == *"if that works, the memory cap of 1073741824 bytes (SHELLCHECK_MEMORY_LIMIT_BYTES) may be too small"* ]]
+    [[ "${output}" != *"possibly because it hit the memory cap"* ]]
 }
 
 @test "stdin mode reports a shellcheck that cannot be started as not started, not as a cap hit" {
@@ -148,7 +150,16 @@ run_with_stub() {
     run_with_stub sh -c 'printf "SIMULATE_NOT_FOUND\n" | "$1" -f json -' _ "${RUN_SHELLCHECK}"
     [ "${status}" -eq 2 ]
     [[ "${output}" == *"<stdin>: shellcheck could not be started (exit 127)"* ]]
-    [[ "${output}" != *"memory cap"* ]]
+    [[ "${output}" == *"if that works, the memory cap of 6442450944 bytes (SHELLCHECK_MEMORY_LIMIT_BYTES) may be too small"* ]]
+    [[ "${output}" != *"possibly because it hit the memory cap"* ]]
+}
+
+@test "a shellcheck that cannot be started is not blamed on the memory cap when that cap is disabled" {
+    printf 'SIMULATE_NOT_FOUND\n' > broken.sh
+    run_with_stub env SHELLCHECK_MEMORY_LIMIT_BYTES=0 "${RUN_SHELLCHECK}" -- broken.sh
+    [ "${status}" -eq 2 ]
+    [[ "${output}" == *"broken.sh: shellcheck could not be started (exit 127)"* ]]
+    [[ "${output}" != *"memory cap"* ]] # no cap is set, so none is suggested
 }
 
 @test "SHELLCHECK_MEMORY_LIMIT_BYTES overrides the memory cap" {

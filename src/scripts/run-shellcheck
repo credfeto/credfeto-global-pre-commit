@@ -119,9 +119,15 @@ classify() {
             err "$_file: shellcheck was killed (exit 137): it exceeded the time cap of ${TIMEOUT_SECONDS}s (SHELLCHECK_TIMEOUT_SECONDS) and ignored the stop signal, or the system killed it for using too much memory; the file was not checked"
             ;;
         # The shell (or timeout or prlimit) could not execute shellcheck: it
-        # is missing, not executable or its dynamic loader failed. Not a cap.
+        # is missing, not executable or its dynamic loader failed. A very small
+        # memory cap can also stop the loader mapping the shared libraries, and
+        # 'shellcheck --version' then works because it runs without the cap.
         126 | 127)
-            err "$_file: shellcheck could not be started (exit $_status): it is missing, not executable or cannot load its shared libraries; run 'shellcheck --version' to see why; the file was not checked"
+            _cap_hint=""
+            if [ "$MEMORY_LIMIT_BYTES" -gt 0 ]; then
+                _cap_hint="; if that works, the memory cap of $MEMORY_LIMIT_BYTES bytes (SHELLCHECK_MEMORY_LIMIT_BYTES) may be too small for shellcheck to start"
+            fi
+            err "$_file: shellcheck could not be started (exit $_status): it is missing, not executable or cannot load its shared libraries; run 'shellcheck --version' to see why$_cap_hint; the file was not checked"
             ;;
         *)
             err "$_file: shellcheck did not complete (exit $_status), possibly because it hit the memory cap of $MEMORY_LIMIT_BYTES bytes (SHELLCHECK_MEMORY_LIMIT_BYTES); the file was not checked"
