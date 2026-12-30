@@ -18,6 +18,8 @@ CHECK_FUNFAIR_PROPS="${REPO_DIR}/src/scripts/check-funfair-props"
 PROPS_FILE="src/FunFair.props"
 OTHER_ORIGIN="git@github.com:credfeto/widget.git"
 
+# Sort order: lower-case owners, then mixed- and upper-case ones, each in URL
+# form order (git@, https, ssh)
 FUNFAIR_REMOTES=(
     "git@github.com:funfair-tech/funfair-server-template.git"
     "https://github.com/funfair-tech/funfair-server-template"
@@ -29,6 +31,7 @@ FUNFAIR_REMOTES=(
 
 # The last entry has funfair-tech as the repo name rather than the owner, to
 # prove the owner segment, not the whole URL, is what gets compared.
+# Sort order: URL form (git@, https, ssh), then the funfair-tech repo name last
 OTHER_REMOTES=(
     "git@github.com:credfeto/funfair-server-template.git"
     "https://github.com/credfeto/funfair-server-template"
@@ -196,7 +199,8 @@ props_fully_removed() {
 
 @test "FunFair.props at any path other than src/FunFair.props is ignored" {
     local T _path
-    local -a _paths=(FunFair.props other/src/FunFair.props src/nested/FunFair.props src/funfair.props)
+    # Sort order: alphabetical, ascending, case-insensitive
+    local -a _paths=(FunFair.props other/src/FunFair.props src/funfair.props src/nested/FunFair.props)
     T="$(make_props_repo "${OTHER_ORIGIN}")"
     for _path in "${_paths[@]}"; do
         write_props_file "${T}" "${_path}"

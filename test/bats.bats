@@ -359,6 +359,7 @@ assert_bats_not_invoked() {
     require_tools bats pre-commit
     local T shebang
     T="$(make_trigger_repo false)"
+    # Sort order: alphabetical, ascending, case-insensitive
     for shebang in '#!/usr/bin/env -S bash' '#!/usr/local/bin/bash'; do
         stage_and_run_bats_hook "${T}" tool "${shebang}"$'\necho hello\n'
         assert_fixture_failed "${status}" "${output}" || { printf '# shebang: %s\n' "${shebang}" >&3; return 1; }

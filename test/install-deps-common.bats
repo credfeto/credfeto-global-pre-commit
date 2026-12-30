@@ -233,7 +233,8 @@ EOF
         write_tool "${NPM_SHARED_PREFIX_TEST_OVERRIDE}/bin" node "echo $1"
     fi
     local _tool
-    for _tool in python3 mktemp rm grep sha256sum cut dirname; do
+    # Sort order: alphabetical, ascending, case-insensitive
+    for _tool in cut dirname grep mktemp python3 rm sha256sum; do
         link_host_tool "${_tool}" "${FAKE_BIN}" || return 1
     done
 }
@@ -805,7 +806,8 @@ EOF
         write_tool "${SHARED_BIN_DIR_TEST_OVERRIDE}" actionlint "echo $1"
     fi
     local _tool
-    for _tool in python3 mktemp rm grep sha256sum cut dirname head mkdir; do
+    # Sort order: alphabetical, ascending, case-insensitive
+    for _tool in cut dirname grep head mkdir mktemp python3 rm sha256sum; do
         link_host_tool "${_tool}" "${FAKE_BIN}" || return 1
     done
 }
@@ -1225,6 +1227,7 @@ write_root_pipx_fakes() {
     link_host_tool sh "${FAKE_BIN}"
     export FAKE_SUDO_LOG="${CALL_LOG}"
     local _tool
+    # Sort order: alphabetical, ascending, case-insensitive
     for _tool in apt-get python3; do
         cat > "${FAKE_BIN}/${_tool}" <<EOF
 #!/bin/sh

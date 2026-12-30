@@ -59,6 +59,7 @@ FAKE
     chmod +x "${FAKE_BIN}/dotnet"
 
     local _util
+    # Sort order: alphabetical, ascending, case-insensitive
     for _util in awk dirname find grep head readlink; do
         link_host_tool "${_util}" "${FAKE_BIN}" || return 1
     done
@@ -509,12 +510,14 @@ write_shared_npm_tool() {
 
 @test "check-setup accepts every npm linter under HOME for a per-user install, giving no install hint for them" {
     local _tool
+    # Sort order: the order check-setup prints these tools' install hints in
     for _tool in markdownlint stylelint eslint; do
         write_tool "${NVM_BIN}" "${_tool}"
     done
 
     run_check_setup PATH="${NVM_BIN}:${FAKE_BIN}"
 
+    # Sort order: the order check-setup prints these tools' install hints in
     for _tool in markdownlint stylelint eslint; do
         [[ "${output}" != *"  ${_tool}: "* ]] \
             || fail_with_run_output "${status}" "${output}" "any"
