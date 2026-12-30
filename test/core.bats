@@ -391,7 +391,7 @@ assert_workflow_named_allowed() {
     assert_linter_config_guard_rejects "${T}" src/pre-release.rule-settings.json
 }
 
-# ── issue #186: .globalconfig and friends, now protected in ALL repos ────────
+# ── .globalconfig and friends, protected in ALL repos ────────────────────────
 
 @test "staging .globalconfig in non-hooks repo is rejected" {
     local T
@@ -409,7 +409,7 @@ assert_workflow_named_allowed() {
     # with this fix in place a .globalconfig could never be committed through
     # it in the first place, but the point of this test is what happens when
     # one is *already* tracked (e.g. from before this fix existed) and gets
-    # modified in place, as in credfeto-database-source-generator#169.
+    # modified in place.
     mkdir -p "${T}/.no-hooks"
     git -C "${T}" config core.hooksPath "${T}/.no-hooks"
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
@@ -952,7 +952,7 @@ assert_workflow_named_allowed() {
     [ "${status}" -eq 0 ]
 }
 
-# ── maintain-in-repo exemption for the always-blocked list (issue #186 follow-up) ──
+# ── maintain-in-repo exemption for the always-blocked list ────────────────────
 
 @test "editing a protected file is allowed when this repo is the declared owner" {
     local T
@@ -1033,10 +1033,10 @@ assert_workflow_named_allowed() {
     assert_owner_declared_edit_rejected ai/global/test.md funfair-server-template //
 }
 
-# ── linter config guard: symlinks into .github/linters/ (issue #428) ──────────
+# ── linter config guard: symlinks into .github/linters/ ───────────────────────
 
-# Symlinks into .github/linters/ (issue #428). tool.yml is not a name the guard
-# lists, so only the link's target can make it protected.
+# tool.yml is not a name the guard lists, so only the link's target can make it
+# protected.
 
 @test "deleting a symlink into .github/linters/ is rejected" {
     local T
