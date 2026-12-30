@@ -48,8 +48,8 @@ Releases that have at least been deployed to staging, BUT NOT necessarily releas
 #     starting from the pristine skeleton they have nothing to do
 #   - when FAKE_DOTNET_FAIL_ADD=1 is set in the environment, the `-a` call
 #     instead prints a distinctive stderr line and exits 1 without writing
-#     FILE, simulating a real-tool failure (e.g. the #219 root cause) so
-#     tests can assert that check-changelog surfaces it
+#     FILE, simulating a real-tool failure (e.g. the existing-file error
+#     above) so tests can assert that check-changelog surfaces it
 fake_dotnet_path() {
     local _bin="$1"
     mkdir -p "${_bin}"
