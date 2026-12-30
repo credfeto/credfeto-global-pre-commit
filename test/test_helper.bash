@@ -436,6 +436,22 @@ assert_rejected_by() {
     fi
 }
 
+# assert_guard_rejected <heading> <status> <output> <path>...
+# Succeeds when a hook run exited 1 and printed a protected-file guard's
+# <heading> and every <path>, each alone on its line as the guard lists it.
+assert_guard_rejected() {
+    local _heading="$1" _status="$2" _output="$3" _path
+    shift 3
+    if [ "${_status}" -ne 1 ] || [[ "${_output}" != *"${_heading}"* ]]; then
+        fail_with_run_output "${_status}" "${_output}" "1, with the heading '${_heading}'" || return 1
+    fi
+    for _path in "$@"; do
+        [[ "${_output}" == *$'\n'"  ${_path}"$'\n'* ]] \
+            || fail_with_run_output "${_status}" "${_output}" "1, listing ${_path}" \
+            || return 1
+    done
+}
+
 # Creates an isolated git repository in BATS_TEST_TMPDIR on the given branch
 # (default: feature/acceptance-test) and prints its path. Configured with a
 # valid identity and GPG signing key so check-identity passes by default;
