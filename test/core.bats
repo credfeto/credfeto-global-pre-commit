@@ -362,11 +362,10 @@ assert_workflow_named_allowed() {
 @test "modifying an already-committed .globalconfig in non-hooks repo is rejected (credfeto-database-source-generator#169 scenario)" {
     local T
     T="$(make_repo feature/globalconfig-modify-nonhooks-test)"
-    # The baseline commit below must bypass the real hook (core.hooksPath) --
-    # with this fix in place a .globalconfig could never be committed through
-    # it in the first place, but the point of this test is what happens when
-    # one is *already* tracked (e.g. from before this fix existed) and gets
-    # modified in place.
+    # The baseline commit below must bypass the real hook (core.hooksPath),
+    # because the hook never lets a .globalconfig be committed. This test
+    # covers one that is already tracked (e.g. committed without the hook) and
+    # is then modified in place.
     mkdir -p "${T}/.no-hooks"
     git -C "${T}" config core.hooksPath "${T}/.no-hooks"
     printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
