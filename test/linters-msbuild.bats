@@ -27,9 +27,7 @@ CHECK_MSBUILD_PATH_SEPARATOR_CONFIG="repos:
 # these tests have no need of. Going through the real pre-commit framework
 # (rather than invoking the script directly) still satisfies
 # ai/local/linters.instructions.md rule 3 (each test exercises a project-level
-# .pre-commit-config.yaml scoped to this linter alone) and is what caught
-# Phase A's "hook never registered in src/.pre-commit-config.yaml" bug, which
-# direct invocation could not have caught.
+# .pre-commit-config.yaml scoped to this linter alone).
 
 # run_msbuild_hook <repo dir> <file to check>
 # Runs pre-commit directly against the given file in <repo dir>, bypassing
