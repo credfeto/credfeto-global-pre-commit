@@ -142,7 +142,8 @@ die_blocked() {
 # possible to tell by eye whether $1 matches (see issue #186; no regex).
 # Path-scoped entries (a specific directory, not just a filename) are matched
 # against the full staged path; everything else is matched against the
-# basename only.
+# basename only. A symlink into .github/linters/ is protected whatever its
+# name; see is_linter_config_violation.
 is_protected_everywhere_file() {
     case "$1" in
         .clj-kondo/config.edn | */.clj-kondo/config.edn) return 0 ;;
@@ -292,6 +293,79 @@ is_maintained_by_current_repo() {
     [ "$(head_maintain_owner "$1")" = "$CURRENT_REPO_NAME" ]
 }
 
+# Prints the repo path that the symlink $1, whose target text is the blob $2,
+# resolves to when that is .github/linters or anything below it, or nothing
+# otherwise. Resolved from the text alone, so the target need not exist: a
+# relative target starts at the link's own directory, and an absolute target
+# or one that climbs out of the repo is never inside the folder. A target that
+# is itself a symlink, or is reached through one, is not followed any further.
+linters_link_target() {
+    _rest=$(git cat-file blob "$2" 2>/dev/null)
+    case "$_rest" in
+        /*) return 0 ;;
+    esac
+    case "$1" in
+        */*) _rest="${1%/*}/$_rest" ;;
+    esac
+    _resolved=""
+    while [ -n "$_rest" ]; do
+        _segment="${_rest%%/*}"
+        case "$_rest" in
+            */*) _rest="${_rest#*/}" ;;
+            *) _rest="" ;;
+        esac
+        case "$_segment" in
+            "" | .) ;;
+            ..)
+                [ -n "$_resolved" ] || return 0
+                _resolved="${_resolved%/*}"
+                ;;
+            *) _resolved="$_resolved/$_segment" ;;
+        esac
+    done
+    case "$_resolved" in
+        /.github/linters | /.github/linters/*) printf '%s\n' "${_resolved#/}" ;;
+    esac
+}
+
+# Returns 0 (violation) if the staged change to $2, described by $1 (its
+# "git diff --raw" fields: old mode, new mode, old blob, new blob, status),
+# touches a protected linter config this repo may not change. That is a file
+# is_protected_everywhere_file lists, or a symlink into .github/linters/ in
+# either the HEAD or the staged version (issue #428).
+#
+# A link has no owner line, so its target's is read, from HEAD. A repoint must
+# own both the old and the new target: checking only the new one would let a
+# repo take over another repo's link by pointing it at a file it owns, and
+# checking only the old one would let it link to a file it does not own.
+#
+# The link rule comes on top of the rule for the path's own name: a whitelisted
+# name does not free a link to another repo's file, and a protected regular
+# file is not freed by replacing it with a link to a file this repo owns.
+is_linter_config_violation() {
+    _path="$2"
+    # shellcheck disable=SC2086  # $1 is modes, hashes and a letter; word-splitting is intentional.
+    set -- $1
+    _head_target=""
+    _staged_target=""
+    [ "$1" = ":120000" ] && _head_target=$(linters_link_target "$_path" "$3")
+    [ "$2" = "120000" ] && _staged_target=$(linters_link_target "$_path" "$4")
+
+    if [ -n "$_head_target" ] && ! is_maintained_by_current_repo "$_head_target"; then
+        return 0
+    fi
+    if [ -n "$_staged_target" ] && ! is_maintained_by_current_repo "$_staged_target"; then
+        return 0
+    fi
+
+    is_protected_everywhere_file "$_path" || return 1
+    is_explicitly_whitelisted "$_path" && return 1
+    is_owner_line_ignored "$_path" && return 0
+    # A link in HEAD that got this far has an owned target.
+    [ -n "$_head_target" ] && return 1
+    ! is_maintained_by_current_repo "$_path"
+}
+
 # Returns 0 if $1 is explicitly whitelisted for the current repo, for a
 # reason other than a Maintain-in-repo comment (issue #186 follow-up).
 #
@@ -411,13 +485,20 @@ finish_commit() {
 # character, and by default (core.quotePath) any non-ASCII byte too, and an
 # extension or basename match against the quoted form ("t\303\251st.js",
 # quotes included) silently misses the file. A name containing a newline
-# still splits into two entries here; such names are not supported.
+# still splits into two entries in those lists; such names are not supported.
+#
+# STAGED_ENTRIES holds two lines per staged file: its "git diff --raw" fields
+# (modes, blobs and status, so the linter config guard can spot a symlink
+# without running git for every file), then its name. A newline in a name is
+# shown as "?" here, because one left in would shift every later pair and hide
+# the entries after it from the guards.
 #
 # --no-renames lists a rename as a deletion of its old name plus an addition
 # of its new one, whatever the caller's diff.renames says. Rename detection
 # would list only the new name, so the guards below would never see a
 # protected file being renamed away.
-ALL_STAGED=$(git diff --cached --name-only --no-renames -z | tr '\000' '\n')
+STAGED_ENTRIES=$(git diff --cached --raw --no-abbrev --no-renames -z | tr '\000\n' '\n?')
+ALL_STAGED=$(printf '%s\n' "$STAGED_ENTRIES" | sed -n 'n;p')
 if [ "$MODE" = "commit" ] && ! is_amend; then
     [ -z "$ALL_STAGED" ] && die "nothing is staged; commit would be empty"
 fi
@@ -439,23 +520,20 @@ die_with_files() {
 # removed to silence linter errors; fix the underlying issue instead.
 # Checked here, before the STAGED early-exit, so that a commit consisting solely
 # of a deletion of a protected file is also caught. See is_protected_everywhere_file
-# above for the actual list of protected files (issue #186). A file this repo
+# above for the actual list of protected files (issue #186), and
+# is_linter_config_violation for symlinks into .github/linters/, which are
+# protected whatever their name (issue #428). A file this repo
 # is the declared "Maintain in repo:" owner of (is_maintained_by_current_repo,
 # which ignores the line in the files is_owner_line_ignored lists),
 # or is explicitly whitelisted for (is_explicitly_whitelisted), is exempted --
 # has no effect on the many entries below that never carry that comment or a
 # whitelist entry, which stay unconditionally blocked.
 LINTER_CONFIG_CHANGES=""
-while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    if is_protected_everywhere_file "$f" \
-        && ! is_maintained_by_current_repo "$f" \
-        && ! is_explicitly_whitelisted "$f"; then
-        LINTER_CONFIG_CHANGES="${LINTER_CONFIG_CHANGES}${f}
+while IFS= read -r _entry && IFS= read -r f; do
+    is_linter_config_violation "$_entry" "$f" && LINTER_CONFIG_CHANGES="${LINTER_CONFIG_CHANGES}${f}
 "
-    fi
 done <<EOF
-$ALL_STAGED
+$STAGED_ENTRIES
 EOF
 die_with_files "$LINTER_CONFIG_CHANGES" \
     "Linter/style config files cannot be added, changed, or deleted:" \
