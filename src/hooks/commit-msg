@@ -1,10 +1,13 @@
 #!/bin/sh
-# Global commit-msg hook: adds the step timings the pre-commit hook recorded
-# for this commit to its message as a single Pre-commit-Timings trailer.
+# Global commit-msg hook: refuses a message holding an AI assistant's
+# attribution footer (scripts/check-ai-attribution), then adds the step
+# timings the pre-commit hook recorded for this commit to its message as a
+# single Pre-commit-Timings trailer.
 # Installed via: git config --global core.hooksPath /path/to/hooks
 #
-# Never blocks a commit: the timings are diagnostics, so anything that goes
-# wrong leaves the message as it was.
+# The attribution footer is the only reason it blocks a commit: the timings
+# are diagnostics, so anything that goes wrong with them leaves the message as
+# it was.
 
 SCRIPTS_DIR="$(cd "$(dirname "$0")/../scripts" && pwd)"
 # shellcheck source=src/scripts/lib/precommit-timings.sh
@@ -16,6 +19,9 @@ warn() {
 
 MESSAGE_FILE=$1
 [ -n "$MESSAGE_FILE" ] || exit 0
+
+# Checked before the trailer is added, so the message it reads is the author's.
+sh "$SCRIPTS_DIR/check-ai-attribution" "$MESSAGE_FILE" || exit 1
 
 TIMINGS_FILE=$(timings_file) || exit 0
 [ -f "$TIMINGS_FILE" ] || exit 0
