@@ -423,6 +423,27 @@ assert_workflow_named_allowed() {
     assert_linter_config_rejected .github/linters/.yamllint.yml
 }
 
+@test "adding a symlink named exactly .github/linters is rejected (issue #435)" {
+    local T
+    T="$(make_repo feature/linters-symlink-test)"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    git -C "${T}" add .pre-commit-config.yaml
+    mkdir -p "${T}/my-config"
+    printf 'rules: {}\n' > "${T}/my-config/zizmor.yml"
+    git -C "${T}" add my-config/zizmor.yml
+    stage_link "${T}" .github/linters ../my-config
+    assert_linter_config_guard_rejects "${T}" .github/linters
+}
+
+@test "adding a symlink named exactly .github/linters pointing outside the repository is rejected (issue #435)" {
+    local T
+    T="$(make_repo feature/linters-symlink-outside-test)"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    git -C "${T}" add .pre-commit-config.yaml
+    stage_link "${T}" .github/linters ../../outside
+    assert_linter_config_guard_rejects "${T}" .github/linters
+}
+
 @test "staging an unrelated dotfile that merely contains lint in its name passes (no broad wildcard, explicit names only)" {
     local T
     T="$(make_repo feature/unrelated-lint-named-file-test)"

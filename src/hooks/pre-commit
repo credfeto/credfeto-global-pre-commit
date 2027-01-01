@@ -148,7 +148,7 @@ is_protected_everywhere_file() {
     case "$1" in
         .clj-kondo/config.edn | */.clj-kondo/config.edn) return 0 ;;
         ai/global/*.md) return 0 ;;
-        .github/linters/?*) return 0 ;;
+        .github/linters | .github/linters/?*) return 0 ;;
         # Root .gitignore only -- owned by
         # funfair-server-template (see the file's own "Maintain in repo:"
         # line); a nested .gitignore (e.g. src/.gitignore) is genuinely
