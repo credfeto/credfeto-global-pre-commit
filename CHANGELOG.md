@@ -97,6 +97,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Protect .github/actionlint.yaml from add, change or delete (#380)
 - Pre-commit rejects files whose extension is not lower case, in staged and all-files runs (#393)
 - Commit-msg hook refuses AI attribution footers: assistant Co-Authored-By, Generated with #430
+- Fail commit when package-lock.json resolves from a registry other than registry.npmjs.org (#402)
 
 ### Fixed
 - Hooks get a UTF-8 locale when the caller sets LC_ALL=C, so ansible-lint no longer fails (#361)

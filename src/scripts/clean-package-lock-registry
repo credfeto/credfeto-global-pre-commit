@@ -1,14 +1,21 @@
 #!/bin/sh
 # Normalises staged package-lock.json files by replacing private npm registry
-# URLs with the public registry URL.
+# URLs with the public registry URL, then fails if any http(s) "resolved" URL
+# still points at a host other than registry.npmjs.org.
 #
 # This fixes lock files that were generated while a custom registry was
 # configured globally (e.g. https://npm.markridgwell.com/), ensuring the
-# committed lock file always points to the public registry.
+# committed lock file always points to the public registry. Any other
+# registry host (e.g. a local mirror such as http://npm.local:5554/) cannot
+# be rewritten safely, because the mirror may serve different tarballs, so
+# the lock file has to be regenerated against the public registry instead.
+# Non-http(s) "resolved" values (git+ssh://, file:, etc.) are not registry
+# URLs and are ignored.
 #
 # Works for package-lock.json files at any depth in the repository.
 # Modified files are automatically re-staged so the fix is included in
-# the current commit.
+# the current commit. Every lock file is checked before exiting, so one run
+# reports every offending file.
 #
 # Usage: clean-package-lock-registry [--all-files]
 #
@@ -18,8 +25,12 @@
 # modifies -- the whole point of --all-files is a detect-and-fix baseline
 # pass, not just a report.
 
-die() {
+error() {
     printf '\n\033[31m✗\033[0m %s\n' "$*" >&2
+}
+
+die() {
+    error "$*"
     exit 1
 }
 
@@ -51,16 +62,36 @@ command -v sed > /dev/null 2>&1 || die "sed is not installed."
 LOCK_FILES=$(git_target_files '(^|/)package-lock\.json$')
 [ -z "$LOCK_FILES" ] && exit 0
 
+# Prints each distinct host of the http(s) "resolved" URLs in $1 that is not
+# the public npm registry, one per line.
+non_npmjs_registry_hosts() {
+    sed -n -e 's|.*"resolved"[[:space:]]*:[[:space:]]*"https\{0,1\}://\([^/"]*\).*|\1|p' -- "$1" |
+        sort -u |
+        grep -v -x -e 'registry\.npmjs\.org'
+}
+
 FOUND=0
+OFFENDING=0
 while IFS= read -r file; do
     [ -f "$file" ] || continue
-    grep -q -e "npm.markridgwell.com" -- "$file" || continue
-    info "Normalising registry URL in $file"
-    sed_inplace "s|https://npm\.markridgwell\.com/|https://registry.npmjs.org/|g" "$file"
-    FOUND=1
+    if grep -q -e "npm.markridgwell.com" -- "$file"; then
+        info "Normalising registry URL in $file"
+        sed_inplace "s|https://npm\.markridgwell\.com/|https://registry.npmjs.org/|g" "$file"
+        FOUND=1
+    fi
+    HOSTS=$(non_npmjs_registry_hosts "$file")
+    [ -n "$HOSTS" ] || continue
+    error "$file resolves packages from a registry other than registry.npmjs.org:"
+    printf '%s\n' "$HOSTS" | sed 's/^/  /' >&2
+    OFFENDING=1
 done << EOF
 $LOCK_FILES
 EOF
 
 [ "$FOUND" -eq 1 ] && info "package-lock.json registry URLs normalised and re-staged."
+
+if [ "$OFFENDING" -eq 1 ]; then
+    error "Regenerate each lock file above against the public registry: delete node_modules and the package-lock.json, then run 'npm install --registry=https://registry.npmjs.org/' (or run 'npm config delete registry' first to stop using the private registry, then 'npm install')."
+    exit 1
+fi
 exit 0
