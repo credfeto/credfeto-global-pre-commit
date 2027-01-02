@@ -266,6 +266,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A protected symlink into .github/linters/ may be changed by the repo owning its target (#428)
 - "// Maintain in repo:" owner lines are read too, so eslint.config.cjs is editable in its repo (#426)
 - Maintain in repo owner no longer makes ai/global/*.md, .ai-instructions or CONTRIBUTING.md editable
+- Reject control characters in file names; rename check-ascii-filenames to check-filenames
 
 ### Deprecated
 ### Removed
