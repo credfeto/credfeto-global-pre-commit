@@ -127,10 +127,10 @@ make_executable \
     "$SCRIPTS_DIR/buildcheck" \
     "$SCRIPTS_DIR/buildtest" \
     "$SCRIPTS_DIR/check-ai-attribution" \
-    "$SCRIPTS_DIR/check-ascii-filenames" \
     "$SCRIPTS_DIR/check-benchmark-project-names" \
     "$SCRIPTS_DIR/check-changelog" \
     "$SCRIPTS_DIR/check-compose-volumes" \
+    "$SCRIPTS_DIR/check-filenames" \
     "$SCRIPTS_DIR/check-funfair-props" \
     "$SCRIPTS_DIR/check-identity" \
     "$SCRIPTS_DIR/check-ignored-files" \

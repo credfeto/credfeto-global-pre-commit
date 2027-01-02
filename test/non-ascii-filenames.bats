@@ -7,7 +7,7 @@
 # accented name and check that each file-list consumer still picks it up.
 # The whole-hook tests use an ASCII name holding a double quote instead,
 # which git C-quotes the same way: the hook rejects a staged or tracked
-# non-ASCII name before its category checks run (see ascii-filenames.bats).
+# non-ASCII name before its category checks run (see filenames.bats).
 
 load test_helper
 
