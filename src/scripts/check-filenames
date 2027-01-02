@@ -1,0 +1,52 @@
+#!/bin/sh
+# Fails if any staged (or, with --all-files, tracked) file has a name holding
+# a control character (0x00-0x1F, 0x7F) or a byte outside ASCII. File names
+# must be printable ASCII only.
+#
+# Usage: check-filenames [--all-files]
+#
+# Staged deletions are not checked: removing such a name is the fix.
+
+die() {
+    printf '\n\033[31m\342\234\227\033[0m %s\n' "$*" >&2
+    exit 1
+}
+
+# In the C locale every byte is one character, so [:print:] is exactly
+# 0x20-0x7E and a bracket expression matches single bytes.
+LC_ALL=C
+export LC_ALL
+
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+# shellcheck source=src/scripts/lib/mode-arg.sh
+. "$SCRIPT_DIR/lib/mode-arg.sh"
+parse_all_files_mode_arg "$1"
+
+# NUL-separated, so a name containing a newline stays one entry and each name
+# is the real one rather than the C-quoted form line-separated git output gives.
+OFFENDING_FILE=$(mktemp "${TMPDIR:-/tmp}/check-filenames.XXXXXXXXXX") || die "mktemp failed"
+trap 'rm -f "$OFFENDING_FILE"' EXIT
+
+git_target_files_z '[^[:print:]]' > "$OFFENDING_FILE" || die "cannot list files"
+
+if [ ! -s "$OFFENDING_FILE" ]; then
+    exit 0
+fi
+
+printf '\n\033[31m\342\234\227\033[0m %s\n' "File names must be printable ASCII only; rename these files:" >&2
+# Each name is printed escaped (\n, \t, \r, \\, otherwise \ooo octal) so a
+# control character can neither break the listing nor reach the terminal.
+od -An -v -tu1 "$OFFENDING_FILE" | awk '
+{
+    for (i = 1; i <= NF; i++) {
+        b = $i + 0
+        if (b == 0) { print "  " name; name = ""; continue }
+        if (b == 92) name = name "\\\\"
+        else if (b == 10) name = name "\\n"
+        else if (b == 9) name = name "\\t"
+        else if (b == 13) name = name "\\r"
+        else if (b >= 32 && b < 127) name = name sprintf("%c", b)
+        else name = name sprintf("\\%03o", b)
+    }
+}' | sort -u >&2
+exit 1

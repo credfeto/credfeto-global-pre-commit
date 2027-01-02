@@ -1,6 +1,6 @@
 #! /bin/sh
 # Shared helper sourced by check-changelog, buildtest, run-bats,
-# clean-package-lock-registry, check-ascii-filenames,
+# clean-package-lock-registry, check-filenames,
 # check-lowercase-extensions and check-no-em-dashes (and by hooks/pre-commit
 # itself). Not intended
 # to be run directly. Depends on the caller already defining die().
@@ -48,14 +48,25 @@ parse_all_files_mode_arg() {
 # control character, and by default (core.quotePath) any non-ASCII byte too,
 # and $1 would then be matched against the quoted form ("scr\303\255pt.sh",
 # quotes included) and silently miss the file. A name containing a newline
-# still prints as two lines; such names are not supported.
+# still prints as two lines; check-filenames rejects such names, using
+# git_target_files_z below.
 git_target_files() {
+    # git_target_files_z runs in a pipeline subshell below, where its own
+    # failure would be lost behind tr's exit status.
+    git rev-parse --show-toplevel > /dev/null || return 1
+    git_target_files_z "$1" | tr '\000' '\n'
+}
+
+# As git_target_files, but each name is NUL-terminated rather than printed
+# one per line, so a name containing a newline stays one entry. Succeeds when
+# no name matches, failing only when grep itself does.
+git_target_files_z() {
     _mode_arg_repo_root=$(git rev-parse --show-toplevel) || return 1
     if [ "$MODE" = "all-files" ]; then
         git -C "$_mode_arg_repo_root" ls-files -z
     else
         git -C "$_mode_arg_repo_root" diff --cached --name-only --diff-filter=d -z
-    fi | grep -zE "$1" | tr '\000' '\n'
+    fi | { grep -zE "$1" || [ $? -eq 1 ]; }
 }
 
 # Prints the status letter and repo-root-relative path of every file a change

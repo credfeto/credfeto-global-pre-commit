@@ -486,13 +486,16 @@ finish_commit() {
 # character, and by default (core.quotePath) any non-ASCII byte too, and an
 # extension or basename match against the quoted form ("t\303\251st.js",
 # quotes included) silently misses the file. A name containing a newline
-# still splits into two entries in those lists; such names are not supported.
+# still splits into two entries in those lists; check-filenames rejects such
+# names (and every other control character) before any category check runs,
+# but only for names the commit adds or keeps, so a staged deletion of one
+# still reaches the guards below.
 #
 # STAGED_ENTRIES holds two lines per staged file: its "git diff --raw" fields
 # (modes, blobs and status, so the linter config guard can spot a symlink
 # without running git for every file), then its name. A newline in a name is
 # shown as "?" here, because one left in would shift every later pair and hide
-# the entries after it from the guards.
+# the entries after it from the guards, which run before check-filenames.
 #
 # --no-renames lists a rename as a deletion of its old name plus an addition
 # of its new one, whatever the caller's diff.renames says. Rename detection
@@ -728,9 +731,9 @@ if [ "$MODE" = "commit" ]; then
 fi
 
 # Runs before every check that reads file contents or hands names to a tool.
-info "Checking for non-ASCII file names..."
+info "Checking for file names with control characters or non-ASCII bytes..."
 # shellcheck disable=SC2086  # MODE_ARG is a single flag or empty; word-splitting is intentional.
-sh "$SCRIPTS_DIR/check-ascii-filenames" $MODE_ARG || die "file names must be ASCII only"
+sh "$SCRIPTS_DIR/check-filenames" $MODE_ARG || die "file names must be printable ASCII only"
 
 info "Checking for file extensions that are not lower case..."
 # shellcheck disable=SC2086  # MODE_ARG is a single flag or empty; word-splitting is intentional.
