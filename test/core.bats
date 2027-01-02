@@ -4,6 +4,19 @@
 
 load test_helper
 
+# Stages $1 (a tool config file name) in the subdirectory infra/ on a fresh
+# repo on a feature branch and asserts the hook allows it, because the tool
+# reads that config only from the repo root.
+assert_nested_config_allowed() {
+    local T
+    T="$(make_repo feature/nested-config-test)"
+    mkdir -p "${T}/infra"
+    printf 'repos: []\n' > "${T}/.pre-commit-config.yaml"
+    printf '{}\n' > "${T}/infra/$1"
+    git -C "${T}" add .pre-commit-config.yaml "infra/$1"
+    assert_hook_allows "${T}"
+}
+
 # Stages $1 (a tool config file path relative to the repo root, such as
 # .yamllint or .github/zizmor.yml; any parent directory is created) on a fresh
 # repo on a feature branch and asserts the hook rejects it as a protected
@@ -540,6 +553,42 @@ assert_workflow_named_allowed() {
 
 @test "staging .tflint.json in non-hooks repo is rejected" {
     assert_linter_config_rejected .tflint.json
+}
+
+@test "staging .cfnlintrc in a subdirectory of a non-hooks repo is allowed" {
+    assert_nested_config_allowed .cfnlintrc
+}
+
+@test "staging .cfnlintrc.yml in a subdirectory of a non-hooks repo is allowed" {
+    assert_nested_config_allowed .cfnlintrc.yml
+}
+
+@test "staging .cfnlintrc.yaml in a subdirectory of a non-hooks repo is allowed" {
+    assert_nested_config_allowed .cfnlintrc.yaml
+}
+
+@test "staging .tflint.hcl in a subdirectory of a non-hooks repo is allowed" {
+    assert_nested_config_allowed .tflint.hcl
+}
+
+@test "staging .tflint.json in a subdirectory of a non-hooks repo is allowed" {
+    assert_nested_config_allowed .tflint.json
+}
+
+@test "staging .checkov.yaml in a subdirectory of a non-hooks repo is allowed" {
+    assert_nested_config_allowed .checkov.yaml
+}
+
+@test "staging .checkov.yml in a subdirectory of a non-hooks repo is allowed" {
+    assert_nested_config_allowed .checkov.yml
+}
+
+@test "staging .hadolint.yml in a subdirectory of a non-hooks repo is allowed" {
+    assert_nested_config_allowed .hadolint.yml
+}
+
+@test "staging .hadolint.yaml in a subdirectory of a non-hooks repo is allowed" {
+    assert_nested_config_allowed .hadolint.yaml
 }
 
 # The hooks-repo guard covers only ai/local/*.md (tested below). .shellcheckrc
